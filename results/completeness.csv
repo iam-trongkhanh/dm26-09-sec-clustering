@@ -1,0 +1,10 @@
+split,available,n
+dev,8,94
+dev,9,242
+dev,10,212
+test,8,113
+test,9,233
+test,10,202
+train,8,333
+train,9,713
+train,10,596
