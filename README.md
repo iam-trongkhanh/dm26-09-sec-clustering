@@ -1,6 +1,6 @@
 # DM26-09 · Cùng ngành có cùng cấu trúc tài chính?
 
-[Notebook đã chạy](notebooks/DM26-09.ipynb) · [Báo cáo](BaoCao_DM26-09.pdf) · [Slide](ThuyetTrinh_DM26-09.pdf) · [Ôn vấn đáp](ON_VAN_DAP.md) · [Nguồn và từ điển dữ liệu](docs/data.md)
+[Notebook đã chạy](notebooks/DM26-09.ipynb) · [Báo cáo](BaoCao_DM26-09.pdf) · [Slide PDF](ThuyetTrinh_DM26-09.pdf) · [PowerPoint có lời thuyết trình](ThuyetTrinh_DM26-09.pptx) · [Bản Word](BaoCao_DM26-09.docx) · [Ôn vấn đáp](ON_VAN_DAP.md) · [Nguồn và từ điển dữ liệu](docs/data.md)
 
 Trong **431 doanh nghiệp SIC 28**, K-means chia gần đều thành hai nhóm (212 và 219). ROA trung vị của hai nhóm trong chính ngành này lần lượt là **−43,85% và +1,45%**. Khi tìm doanh nghiệp để so sánh, ngoài mã ngành, nên xem cả khả năng sinh lời, vòng quay tài sản và dòng tiền hoạt động.
 
