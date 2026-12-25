@@ -1,10 +1,46 @@
 # DM26-09 — Học từ dữ liệu đến kết quả
 
-## 0. Đề tài làm gì?
+## 0. Đề tài làm gì và kết quả dùng để làm gì?
 
-Hai quán cùng bán cà phê nhưng quán A đang lỗ, quán B có lãi. Vậy cùng ngành có đồng nghĩa tài chính giống nhau không?
+**Mục tiêu:** từ báo cáo tài chính của hàng nghìn doanh nghiệp, tìm những doanh nghiệp có đặc điểm tài chính giống nhau để nhà phân tích có thể so sánh và chọn nhóm cần xem xét kỹ hơn.
 
-Đồ án dùng báo cáo tài chính để gom doanh nghiệp có đặc điểm giống nhau (**phân cụm (clustering)**), rồi so nhóm tìm được với ngành. Không dự đoán giá cổ phiếu hay phá sản. Người sử dụng kết quả: nhà phân tích đầu tư, kiểm toán viên, cơ quan giám sát.
+Ví dụ hai công ty cùng sản xuất thuốc: một công ty lỗ, chi tiền nhiều hơn thu từ kinh doanh, công ty còn lại có lãi và tạo được tiền. Nếu chỉ nhìn mã ngành, cả hai giống nhau. Nếu nhìn tài chính, chúng rất khác. Thuật toán phân cụm (clustering) tự tìm những nhóm dựa trên mười tỷ số, không cần người dạy trước nhóm nào là tốt hay xấu.
+
+### Gom cụm xong thu được gì?
+
+Đây là kết quả thật của thuật toán phân cụm theo tâm trung bình (K-means) trên 2.738 doanh nghiệp phi tài chính. Các tỷ số là trung vị (giá trị giữa khi sắp xếp) của dữ liệu quan sát được trong mỗi cụm.
+
+| Đặc điểm | Cụm 1: lỗ sâu, nhiều tiền mặt | Cụm 2: dòng tiền dương, vòng quay cao hơn |
+|---|---:|---:|
+| Số doanh nghiệp | 535 | 2.203 |
+| Lợi nhuận trên tài sản | -44,60% | +2,78% |
+| Lợi nhuận trên vốn chủ | -74,58% | +7,61% |
+| Biên lợi nhuận ròng | -275,29% | +3,43% |
+| Tỷ số thanh toán hiện hành | 4,726 lần | 1,662 lần |
+| Nợ phải trả trên tài sản | 34,68% | 55,99% |
+| Vòng quay tài sản | 0,157 lần | 0,734 lần |
+| Tỷ trọng tiền | 28,09% | 7,87% |
+| Tỷ trọng tài sản cố định hữu hình | 2,45% | 10,48% |
+| Dòng tiền kinh doanh trên tài sản | -29,77% | +7,98% |
+| Tỷ trọng hàng tồn kho | 4,38% | 9,95% |
+
+Nguồn: [bảng hồ sơ cụm thật](results/profiles.csv).
+
+Cụm 1 có đặc điểm điển hình là lỗ và dòng tiền kinh doanh âm, dù giữ tỷ trọng tiền cao. Cụm 2 điển hình có lãi và dòng tiền dương hơn, nhưng tỷ lệ nợ trên tài sản cũng cao hơn. Không phải mọi công ty trong một cụm đều có các đặc điểm này. Tiền mặt có thể đến từ vốn góp hoặc vay, không nhất thiết từ kinh doanh.
+
+### Vậy có phải phân nhóm phá sản và không phá sản?
+
+**Không.** Dữ liệu chỉ gồm báo cáo tài chính một kỳ và mã ngành, không có nhãn phá sản hoặc kết quả tương lai. Phân cụm tìm nhóm tương đồng, không dự đoán phá sản. Muốn dự đoán phá sản cần dữ liệu lịch sử, nhãn phá sản trong một khoảng thời gian xác định và một quy trình đánh giá dự báo riêng.
+
+### Ai dùng và dùng như thế nào?
+
+- Nhà phân tích: tìm công ty có hồ sơ tài chính tương đồng để so sánh, kể cả khác ngành.
+- Kiểm toán viên hoặc người giám sát: ưu tiên đọc hồ sơ của nhóm có dấu hiệu lỗ sâu, dòng tiền âm; không coi nhãn cụm là kết luận sai phạm.
+- Nhà nghiên cứu: kiểm tra mức trùng giữa nhóm tài chính và ngành nghề, xem ngành nào có nhiều kiểu hồ sơ tài chính.
+
+Ví dụ thật: trong 431 doanh nghiệp ngành hóa chất và sản phẩm liên quan (mã ngành 28), 212 thuộc cụm 1 và 219 thuộc cụm 2. Lợi nhuận trên tài sản trung vị của hai nhóm trong cùng ngành này lần lượt là -43,85% và +1,45%. Vì vậy, chọn công ty đối chiếu chỉ dựa vào ngành có thể bỏ qua khác biệt tài chính lớn.
+
+**Bài toán gồm ba việc:** (1) tạo dữ liệu tài chính đủ để so sánh, (2) tìm nhóm doanh nghiệp tương đồng, (3) đọc đặc điểm từng nhóm và kiểm tra chúng có trùng ngành hay không. Không phải hệ thống chấm điểm tốt/xấu, không dự báo giá cổ phiếu hay phá sản.
 
 ## 1. Dữ liệu của chúng ta
 
