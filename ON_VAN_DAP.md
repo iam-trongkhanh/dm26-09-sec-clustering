@@ -13,6 +13,32 @@ Hãy thử đoán trước khi đọc tiếp. Hai công ty cùng ngành có th�
 
 **Quy ước** — Trong lời giải, 1.642 là một nghìn sáu trăm bốn mươi hai, 0,25 là một phần tư. Trong CSV và Python, số thập phân dùng dấu chấm. Giá trị `0.25` có thể đọc là 25% nếu là một tỷ lệ, hoặc 0,25 lần nếu là vòng quay. Các bảng ghi “ví dụ giả định” dùng số nhỏ để tính tay. Các kết quả của đồ án đều có đường dẫn đối chiếu.
 
+## Bắt đầu từ số 0: chúng ta đang làm gì?
+
+Hãy tưởng tượng hai quán cà phê cùng bán đồ uống. Quán A mới mở, đã mua máy móc nhưng chưa có nhiều khách nên đang lỗ. Quán B bán hàng đều và có tiền dư sau khi trả chi phí. Nếu chia theo **ngành nghề**, hai quán ở cùng nhóm. Nếu chia theo **tình trạng và cách sử dụng nguồn lực tài chính**, chúng có thể ở hai nhóm khác nhau.
+
+Đồ án đặt đúng câu hỏi đó cho hàng nghìn doanh nghiệp: nếu chỉ đưa những con số nói về lãi, nợ, tiền và tài sản, máy sẽ tìm được những nhóm nào? Các nhóm ấy có giống ngành nghề đã được ghi trong hồ sơ không?
+
+**Khai phá dữ liệu (Data Mining)** là quá trình tìm thông tin hoặc cấu trúc có ích từ dữ liệu. Dữ liệu là nguyên liệu; thông tin là điều ta rút ra sau khi xử lý. **Học máy (Machine Learning)** cung cấp các phương pháp để máy ước lượng quy luật từ dữ liệu thay vì người lập trình viết sẵn mọi quy tắc gán nhãn. Bài này dùng học không giám sát, không phải dự đoán giá cổ phiếu hay huấn luyện mạng nơ-ron.
+
+```mermaid
+flowchart TD
+ A[Hồ sơ tài chính 10-K] --> B[Chọn đúng công ty, kỳ, khoản mục]
+ B --> C[Bảng một dòng mỗi doanh nghiệp]
+ C --> D[Tính tỷ số tài chính]
+ D --> E[Lọc mẫu và chia train, dev, test]
+ E --> F[Học cách điền thiếu, chặn đuôi và chuẩn hóa trên train]
+ F --> G[K-means và GMM dùng 10 tỷ số]
+ G --> H[Dev chọn k, test kiểm tra]
+ H --> I[Đọc hồ sơ cụm và đối chiếu SIC]
+ F --> J[PCA để minh họa bằng hình]
+ E --> K[Isolation Forest trên train: rà soát ngoại lai]
+```
+
+PCA học trục minh họa từ train đã xử lý. Nhánh ngoại lai điền thiếu nhưng giữ nguyên phần đuôi của train. Hai nhánh không thay thế bước gom nhóm.
+
+**Cách học:** đọc ví dụ quán cà phê, tự tính, sau đó liên hệ số liệu thực của đồ án. Sau mỗi phần, thử giải thích cho người chưa học môn này bằng lời của mình. Các đoạn ghi ví dụ giả định không phải kết quả thí nghiệm.
+
 ## 1. Một dòng dữ liệu có nghĩa gì?
 
 Một **quan sát** là một doanh nghiệp với một hồ sơ năm được chọn. Một **đặc trưng** là một con số dùng để so sánh doanh nghiệp đó với doanh nghiệp khác. Mỗi doanh nghiệp trong bài chính có 10 vị trí dành cho 10 tỷ số. Cả dãy số được gọi là **vector đặc trưng**. Cứ tưởng tượng mỗi doanh nghiệp có một phiếu ghi 10 câu trả lời bằng số.
@@ -22,6 +48,22 @@ Một **quan sát** là một doanh nghiệp với một hồ sơ năm được 
 - **SIC** là mã phân ngành. Đồ án dùng mã này để tách phạm vi tài chính và phi tài chính trước tiên. Trong từng phạm vi, mã ngành không tham gia tính khoảng cách hay chọn số cụm. Sau khi phân cụm, ta đem mã ngành ra so sánh.
 
 Ở đây “máy học” nghĩa là máy ước lượng những đại lượng như tâm cụm từ các con số đã cho. Máy không tự đọc thuyết minh để hiểu tại sao doanh nghiệp lỗ. Muốn trả lời phần “tại sao”, người phân tích phải quay lại hồ sơ.
+
+### Từ một phiếu thông tin đến một điểm trong không gian
+
+Ví dụ giả định: ba quán có hai đặc trưng.
+
+| Quán | ROA | Tỷ trọng tiền |
+|---|---:|---:|
+| A | -0,20 | 0,40 |
+| B | -0,18 | 0,38 |
+| C | 0,10 | 0,05 |
+
+Mỗi hàng là một đối tượng; mỗi cột số là một đặc trưng (feature). Vector chỉ là một dãy số có thứ tự. A được biểu diễn bằng (-0,20; 0,40). Nếu vẽ ROA trên trục ngang, tỷ trọng tiền trên trục dọc, A và B nằm gần nhau, C xa hơn. Đây là trực giác trước khi chuẩn hóa. Khi có 10 cột, máy vẫn tính được khoảng cách dù ta không thể vẽ 10 trục trên giấy.
+
+Tên công ty và CIK giúp tìm lại hồ sơ, SIC giúp biết ngành. Chúng không phải tọa độ đầu vào của K-means hay GMM. Mã ngành 28 và 29 gần nhau về mặt số học chưa chắc gần nhau về tài chính.
+
+**Tự kiểm tra:** Nếu đưa SIC vào phép gom nhóm rồi lại dùng SIC để chứng minh cụm giống ngành, vấn đề là gì? Mô hình đã nhìn thấy chính thông tin đem ra đối chiếu. Bài vẫn dùng SIC để lọc phạm vi tài chính/phi tài chính; cần nói rõ giới hạn đó.
 
 ## 2. Học kế toán vừa đủ để đọc 10 tỷ số
 
@@ -36,6 +78,28 @@ Một **quan sát** là một doanh nghiệp với một hồ sơ năm được 
 **Ví dụ giả định.** Một cửa hàng có tài sản trị giá 100 triệu đồng. Nợ phải trả là 60 triệu, phần còn lại thuộc chủ sở hữu là 40 triệu. Trong ví dụ đơn giản này, **tài sản = nợ phải trả + vốn chủ sở hữu**. Nợ phải trả bao gồm cả khoản còn nợ nhà cung cấp. Khi nói “nợ” trong chỉ tiêu của bài, dùng tổng nợ phải trả.
 
 Nếu cửa hàng bán chịu 10 triệu đồng tiền hàng đã giao, doanh thu có thể đã được ghi nhận dù khách chưa trả tiền. Vì vậy lợi nhuận ròng và CFO có thể khác nhau. Tiền đang có cuối kỳ còn phụ thuộc tiền đầu kỳ, đầu tư và huy động vốn. Một công ty nhiều tiền mặt vẫn có thể có CFO âm.
+
+### Học các từ tài chính trước khi nhìn công thức
+
+Chủ quán bỏ 40 triệu và vay thêm 60 triệu. Quán có 100 triệu tiền lúc đầu. Dùng 25 triệu mua máy, tiền giảm nhưng quán có thêm thiết bị. Không thể cộng 100 triệu ban đầu với 25 triệu máy để nói quán có 125 triệu tài sản: tài sản chỉ đổi hình thức.
+
+- **Tài sản (assets):** nguồn lực có giá trị kinh tế quán kiểm soát, như tiền, hàng, khoản khách còn nợ, thiết bị. Không đồng nghĩa với tiền trong két.
+- **Nợ phải trả (liabilities):** nghĩa vụ đối với người khác, gồm tiền vay, tiền hàng chưa trả và các khoản phải trả khác.
+- **Vốn chủ sở hữu (equity):** phần còn lại sau khi lấy tài sản trừ nợ. Tài sản 100, nợ 60 thì vốn chủ 40. Tài sản 100 nhưng nợ 120 thì vốn chủ âm 20. Đây là thông tin kế toán, chưa đủ để kết luận khả năng thanh toán ngay.
+- **Ngắn hạn (current):** nói về tài sản dự kiến thu hồi/sử dụng và nghĩa vụ dự kiến thanh toán trong chu kỳ hoạt động thông thường hoặc khoảng một năm theo quy tắc kế toán. Ví dụ hàng bán sớm, tiền khách còn nợ ngắn hạn, tiền hàng sắp phải trả.
+- **Tồn kho (inventory):** nguyên liệu và hàng hóa còn giữ để sản xuất/bán. Mua 10 triệu nguyên liệu chưa dùng hết không có nghĩa tất cả đã trở thành chi phí trong kỳ.
+- **Phải thu (receivables):** tiền khách hoặc bên khác còn nợ quán. Nó là tài sản nhưng chưa phải tiền mặt.
+- **Tài sản cố định hữu hình (PPE, property, plant and equipment):** máy móc, nhà xưởng, thiết bị dùng nhiều kỳ. Ví dụ máy mua 30 triệu, khấu hao lũy kế 5 triệu thì giá trị còn lại là 25 triệu nếu không có điều chỉnh khác. Khấu hao phân bổ giá trị tài sản vào chi phí theo thời gian sử dụng, không nhất thiết chi tiền lại mỗi năm.
+- **Tiền và tương đương tiền (cash and cash equivalents):** tiền sẵn có và các khoản đầu tư ngắn hạn có tính thanh khoản rất cao đáp ứng tiêu chí kế toán.
+- **Doanh thu (revenue):** giá trị bán hàng/dịch vụ được ghi nhận trong kỳ, không đồng nghĩa với lợi nhuận hay tiền đã thu.
+- **Giá vốn (cost of revenue):** chi phí trực tiếp gắn với hàng/dịch vụ đã bán. Doanh thu 80, giá vốn 40 thì lợi nhuận gộp (gross profit) 40.
+- **Lợi nhuận hoạt động (operating income):** kết quả từ hoạt động kinh doanh sau các chi phí hoạt động phù hợp. Nếu lợi nhuận gộp 40 và chi phí hoạt động 30 thì còn 10.
+- **Chi phí lãi (interest expense):** chi phí sử dụng vốn vay. Ví dụ trả lãi 2 triệu. **Lợi nhuận ròng (net income)** là kết quả cuối cùng sau khi tính các khoản thu nhập, chi phí và thuế liên quan. Trong ví dụ đơn giản, 10 - 2 - 4 thuế = 4 triệu.
+- **CFO (cash flow from operations):** dòng tiền thuần từ hoạt động kinh doanh, tức tiền vào trừ tiền ra thuộc hoạt động đó. **Capex (capital expenditure)** là khoản chi đầu tư tài sản dài hạn, ví dụ mua máy. **Retained earnings** là lợi nhuận giữ lại/lỗ lũy kế, không phải một két tiền riêng.
+
+Một ví dụ phân biệt **lãi, dòng tiền và số dư tiền**: tháng này bán chịu 10 triệu, chi tiền mua nguyên liệu đã dùng 6 triệu, chưa thu tiền khách. Nếu bỏ qua mọi khoản khác, lãi kế toán là 4 triệu, dòng tiền kinh doanh là âm 6 triệu. Vay thêm 20 triệu có thể làm tiền cuối kỳ tăng nhưng khoản vay không phải doanh thu hay CFO. Vì thế cần nhiều chỉ số thay vì nhìn duy nhất số tiền cuối kỳ.
+
+Bảng cân đối là một bức ảnh tại một ngày; báo cáo kết quả và lưu chuyển tiền tệ giống nhật ký của cả một khoảng thời gian. Đó là lý do tài sản và doanh thu không thể chọn tùy ý từ những kỳ khác nhau.
 
 ### Tự tính một hồ sơ hoàn chỉnh
 
@@ -53,6 +117,36 @@ Tiếp tục ví dụ cửa hàng. Đơn vị là triệu đồng. Cuối kỳ c
 | `ppe_share` | Tài sản cố định hữu hình ròng / tài sản = 25 / 100 = **25%** | Tỷ trọng nhà xưởng, máy móc, thiết bị… theo giá trị còn lại. |
 | `cfo_share` | CFO / tài sản = 6 / 100 = **6%** | Hoạt động kinh doanh tạo ra tiền thuần bằng 6% tài sản cuối kỳ. |
 | `inventory_share` | Hàng tồn kho / tài sản = 12 / 100 = **12%** | Phần tài sản đang nằm trong tồn kho. |
+
+### Tại sao lại chia? Đọc từng tỷ số bằng lời của mình
+
+Quán A lãi 4 triệu với 100 triệu tài sản, quán B lãi 20 triệu với 1.000 triệu tài sản. B lãi tuyệt đối nhiều hơn nhưng dùng tài sản gấp 10 lần. Nếu muốn so hiệu quả tương đối, ta hỏi mỗi đồng tài sản đi kèm bao nhiêu đồng lãi. Phép chia trả lời câu hỏi “bao nhiêu trên một đơn vị”. Phép trừ chỉ cho biết chênh lệch tuyệt đối.
+
+0,04 là bốn phần trăm: nhân 100 để diễn đạt trên 100 đơn vị. Máy nhận số 0,04, không phải 4. Vòng quay, thanh toán hiện hành thường đọc theo số lần. Các ví dụ sau dùng số của quán trong bảng trên.
+
+**1. ROA — Return on Assets (lợi nhuận trên tài sản).** Tử số là khoản lãi còn lại; mẫu số là quy mô nguồn lực dùng để đối chiếu. A: 4/100 = 4%, B: 20/1.000 = 2%. A sinh lời tương đối cao hơn xét theo chỉ tiêu này. ROA âm là lỗ khi tài sản dương. ROA cao có thể do lãi bất thường hoặc tài sản cuối kỳ thấp. Bài dùng ROA để mô tả khả năng sinh lời tương đối trên toàn tài sản.
+
+**2. ROE — Return on Equity (lợi nhuận trên vốn chủ).** Cùng khoản lãi 4 triệu, nhưng chủ chỉ có 40 triệu phần vốn còn lại: 4/40 = 10%. ROA hỏi lãi trên tài sản, ROE hỏi lãi so với vốn chủ. Vốn chủ nhỏ có thể khiến ROE rất lớn dù ROA thấp. ROE âm với vốn chủ dương là lỗ. Vốn chủ bằng 0 hoặc âm không được dùng làm mẫu số trong bài vì diễn giải dễ sai.
+
+**3. Margin — Net Profit Margin (biên lợi nhuận ròng).** Bán 80 triệu và còn lãi 4 triệu, 4/80 = 5%. Cứ 100 đồng doanh thu ghi nhận thì có 5 đồng lãi ròng. Chia doanh thu chứ không chia tài sản vì đang hỏi phần lãi còn lại từ hoạt động bán hàng. Nếu doanh thu chỉ 1 triệu mà lỗ 10 triệu, biên là -1.000%; không có gì bắt buộc biên lỗ phải dừng ở -100%. Doanh thu không dương làm tỷ số thiếu trong bài. Biên ròng khác biên gộp vì đã xét nhiều khoản chi phí hơn.
+
+**4. Current — Current Ratio (tỷ số thanh toán hiện hành).** Có 30 triệu tài sản ngắn hạn để đối chiếu với 15 triệu nợ ngắn hạn: 30/15 = 2 lần. Nếu bằng 1, tổng hai khoản bằng nhau; nhỏ hơn 1, tài sản ngắn hạn thấp hơn nợ ngắn hạn. Nhưng tồn kho khó bán và phải thu khó thu hồi có thể khiến tỷ số 2 vẫn không đủ tiền trả ngày mai. Tỷ số rất cao cũng có thể phản ánh nguồn lực chưa được sử dụng tốt. Nợ ngắn hạn bằng 0 không được gán tỷ số vô hạn.
+
+**5. Leverage — Liabilities to Assets (nợ phải trả trên tài sản).** 60/100 = 60%. Tài sản được đối chiếu với nghĩa vụ nợ bằng 60% quy mô tài sản. Nếu nợ 120 và tài sản 100, tỷ số 120%, tương ứng vốn chủ âm trong ví dụ kế toán đơn giản. Không nhầm với debt-to-equity (nợ chia vốn chủ). Đặc trưng này cung cấp thông tin về cấu trúc tài trợ, không phải trực tiếp lợi nhuận.
+
+**6. Turnover — Asset Turnover (vòng quay tài sản).** Doanh thu 80 / tài sản 100 = 0,8 lần trong năm. Hỏi mỗi đồng tài sản tương ứng bao nhiêu đồng doanh thu, không hỏi lãi bao nhiêu. Quán bán rất nhiều nhưng giá vốn cao có thể có vòng quay cao và biên thấp. Doanh thu 0 với tài sản dương cho vòng quay 0, dù biên ròng không xác định. So sánh ngành thâm dụng máy móc và ngành dịch vụ phải cẩn trọng.
+
+**7. Cash share — Tỷ trọng tiền.** 8/100 = 8%. Hỏi 8 đồng trong mỗi 100 đồng tài sản đang ở dạng tiền/tương đương tiền theo khoản mục đã chọn. Không phải tiền/doanh thu và không phải dòng tiền. Quán có thể mới vay tiền, giữ lượng tiền lớn dù hoạt động kinh doanh đang lỗ. Giá trị 0 khác với ô trống; ô trống chưa cho phép kết luận không có tiền.
+
+**8. PPE share — Tỷ trọng tài sản cố định hữu hình ròng.** 25/100 = 25%. Cho biết phần tài sản nằm ở máy móc, nhà xưởng, thiết bị sau điều chỉnh kế toán, không phải số tiền đã chi mua máy trong năm. Nhà máy và công ty phần mềm có thể khác nhau mạnh. PPE cao không tự động tốt hay xấu. Chỉ số bổ sung góc nhìn cấu trúc tài sản.
+
+**9. CFO share — Dòng tiền kinh doanh trên tài sản.** 6/100 = 6%. Hỏi hoạt động kinh doanh tạo ra lượng tiền thuần bao nhiêu so với quy mô tài sản. Âm nghĩa là dòng tiền hoạt động ra nhiều hơn vào trong kỳ. Quán bán chịu có thể lãi dương nhưng CFO âm. Đây là lý do cần cả ROA và CFO share. Không nhầm CFO với tiền cuối kỳ hoặc dòng tiền tự do (thường còn xét chi đầu tư).
+
+**10. Inventory share — Tỷ trọng tồn kho.** 12/100 = 12%. Hỏi bao nhiêu tài sản nằm trong hàng hóa, nguyên liệu chưa bán/dùng. Tồn kho cao có thể do dự trữ theo mùa hoặc hàng chậm bán; cần xem thêm ngữ cảnh. Công ty dịch vụ có thể không có nhiều hàng tồn kho. Dữ liệu thiếu tồn kho không có nghĩa tồn kho bằng 0.
+
+Mỗi tỷ số là một tọa độ giúp máy nhìn một khía cạnh của doanh nghiệp; không có tọa độ nào tự quyết định cụm tốt/xấu. Các tỷ số cũng có thể trùng thông tin (chẳng hạn ba tỷ số cùng có lãi ròng), nên chuẩn hóa không bảo đảm mỗi khía cạnh kinh tế có trọng lượng giống nhau.
+
+**Tự kiểm tra:** nếu hai quán có cùng lợi nhuận 4 triệu nhưng một quán có 100 tài sản và một quán có 200 tài sản, ROA lần lượt 4% và 2%; không thể kết luận quán thứ nhất tốt hơn ở mọi mặt. Nếu tài sản giữ nguyên nhưng doanh thu tăng và lãi không đổi, vòng quay tăng, biên giảm, ROA không đổi.
 
 **Mẹo tự kiểm tra.** Khi doanh thu và tài sản đều dương, trên số gốc, `margin × turnover = roa`. Doanh thu ở mẫu của phân số thứ nhất triệt tiêu với doanh thu ở tử của phân số thứ hai. Trong ví dụ, 5% × 0,8 = 4%. Sau khi chặn riêng từng cột hoặc lấy trung vị từng cột, đẳng thức này có thể không còn đúng.
 
@@ -108,6 +202,14 @@ Trong CSV thực tế đơn vị là USD. Để so với [10-K của Apple](http
 5. Với cùng hồ sơ, nhãn và phiên bản, bỏ trường hợp có nhiều giá trị xung đột. Với các nhãn thay thế hợp lệ, chọn một nhãn theo [thứ tự ưu tiên](data/mapping.csv). Chẳng hạn `Revenues` có ưu tiên 1, nhãn doanh thu của Apple ở trên có ưu tiên 2. Cộng hai nhãn có thể đếm doanh thu hai lần.
 6. Sắp theo CIK, kỳ, ngày nộp và ADSH, giữ dòng cuối mỗi CIK. Xoay bảng rồi ghép vào hồ sơ. Kiểm tra tính duy nhất của cả CIK và ADSH. Xem hàm `extract` và `build` trong [mã dựng bảng](src/build.py).
 
+### Hình dung cách máy ghép và xoay dữ liệu
+
+Ví dụ giả định: SUB có mã hồ sơ X, CIK 123, kỳ cuối năm. NUM có hai dòng X–Assets–100 và X–Revenue–80. TAG cho biết Assets là số dư tại thời điểm, Revenue là số trong kỳ. PRE giúp kiểm tra các khoản này nằm đúng loại báo cáo. Sau lọc và nối theo khóa, bảng dài còn hai dòng. Pivot đổi chúng thành một hàng: CIK 123, assets 100, revenue 80. Không cộng hai khoản thành 180: chúng đo hai thứ khác nhau.
+
+Khóa nối giống mã đơn hàng khi nối bảng đơn hàng với chi tiết đơn hàng. Nếu khóa thiếu tag hoặc version, các dòng có thể bị nhân lên hoặc gán nhầm khoản mục. Bỏ số liệu phân đoạn giúp tránh lấy doanh thu một chi nhánh thay doanh thu toàn công ty. Giữ cùng kỳ giúp tránh lấy tài sản năm nay chia với lãi năm trước. Chọn ưu tiên tag thay vì cộng tag tránh đếm hai lần cùng một chỉ tiêu. Giữ một hồ sơ mỗi CIK tránh một công ty xuất hiện nhiều lần trong mẫu.
+
+**Tự kiểm tra:** qtrs = 0 có nghĩa không có quý nào hay số dư tại một thời điểm? Tài sản là số dư; qtrs = 4 trong bài dùng cho dòng cả năm như doanh thu. Xem [src/build.py](src/build.py) và [từ điển dữ liệu](docs/data.md).
+
 ## 4. Bao nhiêu công ty, vì sao còn từng ấy?
 
 Bốn quý **nộp hồ sơ** là 2025Q4 đến 2026Q3. Các doanh nghiệp có thể kết thúc năm tài chính vào những tháng khác nhau. Cộng [bảng theo quý](data/flow.csv) được 5.529 hồ sơ 10-K, trong đó 5.528 thỏa điều kiện năm và kỳ. Giữ một hồ sơ mỗi CIK còn 5.478 doanh nghiệp.
@@ -129,6 +231,14 @@ Bốn quý **nộp hồ sơ** là 2025Q4 đến 2026Q3. Các doanh nghiệp có 
 **Quy tắc chia.** Tử số âm vẫn có ý nghĩa, chẳng hạn lỗ ròng. Mẫu số thiếu, bằng 0 hoặc âm được đánh dấu thiếu cho tỷ số tương ứng. [Bảng mẫu số](results/denominators.csv) có 224 doanh nghiệp vốn chủ âm và 24 doanh nghiệp doanh thu bằng 0. Lỗ 5 chia cho vốn chủ âm 1 cho ra +5, rất dễ bị đọc thành sinh lời cao. Vì thế đồ án bỏ trống ROE trong trường hợp này. Doanh thu bằng 0 khiến biên ròng không xác định nhưng vòng quay vẫn bằng 0 khi tài sản dương.
 
 **Phạm vi kết luận.** Lọc tài sản và độ đủ dữ liệu có thể làm mất nhiều công ty nhỏ hoặc trình bày báo cáo khác chuẩn. Mẫu được xác định từ hồ sơ 10-K và các điều kiện trên. Không suy rộng sang mọi doanh nghiệp Hoa Kỳ, thị trường Việt Nam hay các năm khác.
+
+### Đi từ 18 khoản mục đến 10 tỷ số: vì sao không cần đủ hết?
+
+Tưởng tượng một phiếu quán thiếu chi phí lãi nhưng vẫn có lợi nhuận ròng và các khoản cần cho 10 tỷ số. Máy vẫn tính được đủ 10 tỷ số, vì chi phí lãi không phải tử số hay mẫu số của chúng. Ngược lại, thiếu tài sản có thể khiến nhiều tỷ số cùng thiếu.
+
+Một ví dụ giả định: thiếu tồn kho và PPE, nhưng tám tỷ số khác đều tính được. 8/10 = 80%, dòng vượt qua điều kiện độ đủ; hai ô còn thiếu sẽ được xử lý bằng thống kê train ở bước sau. Nếu chỉ tính được bảy tỷ số thì không đủ điều kiện. Không được điền trước rồi tuyên bố đủ 80%, vì như vậy mọi dòng có thể trông đầy đủ giả tạo.
+
+Trong dữ liệu thực, 78 công ty có đủ 18 khoản mục gốc, còn 2.738 công ty vượt điều kiện của mẫu chính. Hai số trả lời hai câu hỏi khác nhau, không mâu thuẫn. 10 triệu USD và 80% là quy tắc phạm vi của nghiên cứu, không phải định nghĩa doanh nghiệp đủ tốt để đầu tư.
 
 ## 5. Máy học từ phần nào và ta làm sạch ra sao?
 
