@@ -2,14 +2,14 @@
 
 **Bài toán:** Cùng ngành chưa chắc giống nhau về tài chính. Ta gom công ty theo 10 tỷ số tài chính, sau đó đối chiếu với ngành nghề để tìm những công ty có hồ sơ tương tự.
 
-**Dữ liệu thật:** 5.478 doanh nghiệp nộp báo cáo năm trong 01/10/2025–30/09/2026. Mẫu chính sau lọc: 2.738 doanh nghiệp phi tài chính, 10 đặc trưng (features). Kỳ tài chính không nhất thiết trùng ngày nộp.
+**Dữ liệu thật:** 5.478 doanh nghiệp nộp báo cáo năm trong 01/10/2025–30/09/2026. Mẫu chính sau lọc: 2.738 doanh nghiệp phi tài chính, 10 đặc trưng tài chính. Kỳ tài chính không nhất thiết trùng ngày nộp.
 
 ## Đọc theo thứ tự này
 
 | Bước | Tài liệu |
 |---|---|
 | 1. Hiểu bài toán, dữ liệu, từng cột và công thức | [Bắt đầu học — ON_VAN_DAP.md](ON_VAN_DAP.md) |
-| 2. EDA (khám phá dữ liệu), tiền xử lý | [Notebook 01 — EDA](notebooks/01_EDA.ipynb) |
+| 2. Khám phá dữ liệu (EDA), tiền xử lý | [Notebook 01 — EDA](notebooks/01_EDA.ipynb) |
 | 3. Phân cụm, đánh giá, ngoại lai và kết luận | [Notebook 02 — Thực nghiệm](notebooks/02_THUC_NGHIEM.ipynb) |
 | 4. Kiểm tra yêu cầu cô giao | [Đối chiếu đề cương M1–M7, Q1–Q4](docs/DOI_CHIEU_DE_CUONG.md) |
 | 5. Xem nguồn và cách dựng dữ liệu | [Tài liệu kỹ thuật](docs/data.md) |
@@ -36,14 +36,14 @@ python -m src.analysis.pipeline --dev-only
 python -m unittest discover -s tests -v
 ```
 
-Mở notebook 01 để đọc EDA. Chỉ khi đã khóa cấu hình trên dev (tập phát triển), mới chạy toàn bộ quy trình:
+Mở notebook 01 để đọc EDA. Chỉ khi đã khóa cấu hình trên tập chọn cấu hình (dev), mới chạy toàn bộ quy trình:
 
 ```bash
 python -m src.analysis.pipeline
 python src/verify_sec.py
 ```
 
-Hoặc chạy notebook gốc bằng `jupyter execute --inplace --timeout=300 notebooks/DM26-09.ipynb` thay cho hai lệnh cuối. Không dùng test (tập kiểm tra) để chọn cấu hình. Bản gốc ghi nhận khoảng 8 giây cho pipeline (quy trình xử lý), không tính tải dữ liệu và cài thư viện. Thời gian thực tế tùy máy.
+Hoặc chạy notebook gốc bằng `jupyter execute --inplace --timeout=300 notebooks/DM26-09.ipynb` thay cho hai lệnh cuối. Không dùng tập kiểm tra cuối (test) để chọn cấu hình. Bản gốc ghi nhận khoảng 8 giây cho pipeline (quy trình xử lý), không tính tải dữ liệu và cài thư viện. Thời gian thực tế tùy máy.
 
 Muốn tải lại dữ liệu, xem [docs/data.md](docs/data.md). Bản sử dụng là bản sao Parquet cố định vì máy SEC trả 403 lúc tải; không đưa 16 tệp nguồn lớn vào Git.
 
