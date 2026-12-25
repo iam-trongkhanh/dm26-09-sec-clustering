@@ -2,6 +2,26 @@
 
 [Quay lại README](../README.md) · [Notebook có kết quả](../notebooks/DM26-09.ipynb) · [Mã dựng dữ liệu](../src/build.py)
 
+## Đọc phần này như người mới bắt đầu
+
+Nếu chưa biết báo cáo tài chính, hãy học [bài ôn vấn đáp từ số 0](../ON_VAN_DAP.md) trước, đặc biệt chương 2 (tài sản, nợ, lãi, dòng tiền), chương 3 (từ hồ sơ đến bảng) và chương 4 (lọc mẫu). Tài liệu này là bản tham chiếu kỹ thuật: nơi tìm nguồn và kiểm tra một con số, không cần học thuộc mọi tên cột.
+
+Ví dụ: muốn biết vì sao ROA của Apple khoảng 31,18%, ta không bắt đầu từ thuật toán. Ta bắt đầu từ mã CIK 320193, tìm hồ sơ ADSH tương ứng, tìm giá trị tài sản và lợi nhuận ròng đúng kỳ, quy đổi cùng đơn vị rồi chia. Sau đó mới đi đến các bước điền thiếu, chặn, chuẩn hóa và phân cụm.
+
+| Bạn muốn biết gì? | Mở tệp nào? | Cách đọc |
+|---|---|---|
+| Một doanh nghiệp có số tiền gốc nào? | [companies.csv](../data/companies.csv) | Một dòng mỗi CIK; các khoản tiền bằng USD, không phải tỷ số. |
+| Số đó đến từ tag XBRL nào? | [facts.csv.gz](../data/facts.csv.gz) | Nhiều dòng mỗi ADSH; tìm đúng metric, tag, version, kỳ và giá trị. |
+| Máy ưu tiên tên khoản mục nào? | [mapping.csv](../data/mapping.csv) | Đọc metric và priority; số ưu tiên nhỏ hơn được chọn trước. |
+| Bao nhiêu dữ liệu đi qua bước trích xuất? | [data/flow.csv](../data/flow.csv) | Đếm theo quý và loại dòng/hồ sơ; không nhầm với số công ty được phân cụm. |
+| Bao nhiêu doanh nghiệp có từng khoản mục? | [coverage.csv](../data/coverage.csv) | Ô thiếu là chưa có giá trị phù hợp với quy tắc lọc, không mặc định bằng 0. |
+| Bao nhiêu công ty vào mẫu học? | [results/flow.csv](../results/flow.csv) | Còn 2.738 phi tài chính sau điều kiện SIC, tài sản và ít nhất 8/10 tỷ số. |
+| Tỷ số và nhãn của từng công ty? | [assignments.csv](../results/assignments.csv) | Tỷ số gốc, split và nhãn đã gán; không phải bảng đầu vào chuẩn hóa. |
+
+**18 khoản mục khác 10 tỷ số:** 18 khoản mục là các con số tiền tệ được trích. 10 tỷ số là các phép chia dùng một phần trong 18 khoản mục để so sánh doanh nghiệp. Chỉ 78/5.478 công ty đủ cả 18 khoản mục không mâu thuẫn với việc 2.738 công ty đạt bộ lọc mẫu chính: mỗi mẫu chính chỉ cần tính được ít nhất 8/10 tỷ số, cùng các điều kiện khác. Thiếu chi phí lãi chẳng hạn không làm mất một tỷ số nào trong 10 công thức hiện tại.
+
+**Nhớ ba lớp dữ liệu:** số gốc để truy chứng từ → tỷ số gốc để diễn giải tài chính → vector đã điền/chặn/chuẩn hóa để máy học. Xem [chương 5 của bài ôn](../ON_VAN_DAP.md#5-máy-học-từ-phần-nào-và-ta-làm-sạch-ra-sao) để tự tính từng bước và kiểm tra ví dụ Apple.
+
 ## 1. Nguồn, quyền truy cập và phiên bản
 
 | Hạng mục | Chi tiết |
