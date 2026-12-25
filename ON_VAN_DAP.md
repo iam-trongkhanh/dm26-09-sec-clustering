@@ -264,6 +264,34 @@ Phương án chính điền thiếu, chặn đuôi rồi dùng **StandardScaler*
 
 Xem [bảng chia mẫu](results/split.csv), [thống kê trên train](results/ratio_quality_train.csv) và các hàm `ratios`, `select`, `split`, lớp `Transform` trong [mã chuẩn bị dữ liệu](src/analysis/prepare.py).
 
+### Tại sao phải chia dữ liệu dù không có đáp án đúng?
+
+Hãy tưởng tượng quán muốn xây cách chia khách hàng thành nhóm dựa trên thói quen mua đồ. Nếu dùng tất cả khách để nghĩ ra nhóm rồi cũng dùng chính họ để chứng minh nhóm hoạt động tốt, ta chưa biết cách chia có hữu ích với khách chưa từng gặp không.
+
+Train là phần dùng để học; dev giống bài làm thử để chọn cấu hình; test giống bài kiểm tra cuối sau khi chốt phương pháp. Vì không có đáp án cụm đúng, test ở đây đo mức tách nhóm và đối chiếu ngành, không phải chấm phần trăm dự đoán đúng. Khi gọi `predict` trên dev/test, máy dùng tâm hoặc tham số đã học, không học lại chúng từ khách mới.
+
+**Hyperparameter (siêu tham số)** là lựa chọn do người thiết kế đặt hoặc thử, như k. **Parameter (tham số mô hình)** là đại lượng được ước lượng từ train, như tọa độ tâm cụm. Seed 42 giúp tái lập phép lấy mẫu/khởi tạo; 42 không có ý nghĩa thống kê đặc biệt.
+
+### Tự làm sạch và chuẩn hóa một cột từ đầu đến cuối
+
+Ví dụ giả định gồm năm quán train, có cùng một tỷ số: 1, 2, 3, 4, trống. Thêm một quán dev có giá trị 9. Mục tiêu là học cách xử lý trên train rồi áp dụng đúng cách đó cho dev.
+
+**Bước 1 — Điền thiếu (imputation).** Sắp bốn giá trị đã biết: 1, 2, 3, 4. Có hai số ở giữa nên trung vị là (2+3)/2 = 2,5. Điền ô trống bằng 2,5. Không biết giá trị thật là 2,5; đây chỉ là giá trị thay thế để mô hình tính được. Giữ dữ liệu gốc để phân biệt giá trị đo được và giá trị điền.
+
+**Bước 2 — Hiểu phân vị (percentile) và chặn đuôi.** Phân vị p% là mốc vị trí trong dãy đã sắp xếp, không phải p% của giá trị lớn nhất. Với bốn giá trị trên, nội suy tuyến tính cho phân vị 25% là 1,75 và 75% là 3,25. Để dễ tính, giả sử chọn hai mốc này làm giới hạn trong ví dụ (đồ án thực tế dùng 1% và 99%). Khi đó 1 được nâng lên 1,75; 4 được hạ xuống 3,25; 2, 3 và 2,5 giữ nguyên. Dev có 9 cũng bị chặn ở 3,25, vì không được tính lại giới hạn bằng dev. Winsorize thay giá trị cực đoan, không xóa dòng.
+
+**Bước 3 — StandardScaler.** Dãy train sau chặn là 1,75; 2; 3; 3,25; 2,5. Trung bình là 2,5. Để đo độ phân tán, lấy từng số trừ trung bình rồi bình phương, cộng lại và chia số lượng: (0,5625 + 0,25 + 0,25 + 0,5625 + 0)/5 = 0,325. Đó là phương sai. Lấy căn bậc hai cho độ lệch chuẩn khoảng 0,5701, đưa đơn vị trở về thang ban đầu.
+
+Công thức chuẩn hóa z = (x - mean) / std. Trừ trung bình để gốc tọa độ trở về 0; chia độ lệch chuẩn để đo một điểm cách tâm bao nhiêu đơn vị độ lệch chuẩn. Ví dụ 3,25 thành (3,25-2,5)/0,5701 ≈ 1,316. Giá trị 1,75 thành -1,316. Dấu âm của z không có nghĩa doanh nghiệp lỗ; chỉ nghĩa thấp hơn trung bình của cột sau xử lý. Giá trị dev 9 sau chặn cũng thành 1,316. StandardScaler dùng phương sai chia n (ddof=0); không nhầm với cột std trong bảng mô tả của pandas thường chia n-1.
+
+**RobustScaler khác ở đâu?** Thay mean bằng median, thay std bằng IQR = Q3 - Q1 (khoảng giữa phân vị 25% và 75%). Trên dãy đã chặn, sắp thành 1,75; 2; 2,5; 3; 3,25. Q1 = 2, Q3 = 3, IQR = 1. Giá trị 3,25 trở thành (3,25-2,5)/1 = 0,75. Median và IQR ít bị số cực đoan kéo lệch, nhưng nếu IQR rất nhỏ thì một điểm ở xa vẫn có z rất lớn. Hai phép chuẩn hóa không bắt buộc cho kết quả phân cụm giống nhau.
+
+**Tại sao chuẩn hóa quan trọng?** Nếu một quán chênh quán khác 0,1 ROA và 20 đơn vị current, bình phương hai độ chênh là 0,01 và 400. Cột current gần như quyết định toàn bộ khoảng cách. Sau khi đưa về các thang đo theo train, mức chênh được xét tương đối theo biến thiên từng cột. Không có bảo đảm mọi cột có ý nghĩa kinh tế ngang nhau hoặc hết tương quan.
+
+Mã thật trong `Transform.fit` học median, phân vị trên giá trị quan sát train, rồi học scaler trên train đã điền và chặn; `Transform.apply` chỉ dùng lại các mốc. Các mốc ví dụ trên được chọn dễ tính, không phải mốc thực tế. [Đọc code](src/analysis/prepare.py).
+
+**Tự kiểm tra:** Một cột có train trung bình 10, std 2. Test có 14. Không được tính trung bình mới từ test; z phải là 2. Nếu test z = -2, điều đó chỉ cho biết giá trị thấp hơn trung bình train hai đơn vị độ lệch chuẩn, không kết luận lỗ.
+
 ## 6. Nhìn dữ liệu trước rồi mới gom nhóm
 
 ### EDA là bước khám phá dữ liệu
@@ -278,6 +306,15 @@ Mục đích là phát hiện điều cần xử lý và hiểu giới hạn c�
 
 **Spearman** xem thứ hạng có đi cùng nhau không. Ví dụ giả định, ba doanh nghiệp có ROA tăng theo thứ tự A, B, C. ROE cũng tăng theo A, B, C thì hệ số là +1. Nếu ROE tăng theo C, B, A thì bằng −1. Tương quan cao không chứng minh ROA gây ra ROE. Khi đưa nhiều tỷ số gần nhau vào mô hình, khía cạnh sinh lời có thể được tính lặp trong khoảng cách.
 
+### Học đọc thống kê trước khi nhìn biểu đồ
+
+- **Phân phối (distribution):** giá trị tập trung ở đâu, trải rộng ra sao. Histogram chia trục giá trị thành khoảng rồi đếm số dòng rơi vào mỗi khoảng. Cột cao nghĩa nhiều quan sát trong khoảng đó, không nghĩa tỷ số cao.
+- **Trung vị (median):** vị trí giữa dãy đã sắp xếp. Không phải trung bình cộng. Với 1, 2, 100, median = 2 nhưng mean = 34,33; một giá trị cực đoan tác động mạnh đến mean.
+- **Boxplot:** hộp trải từ Q1 đến Q3, đường trong hộp là median. Râu thường vươn tới giá trị quan sát trong giới hạn 1,5 IQR; điểm ngoài râu không mặc nhiên là sai. Hình của bài ẩn các điểm ngoài râu để dễ đọc.
+- **Spearman:** đo tương quan thứ hạng (thứ tự), không đòi hai cột tăng theo đường thẳng. Với A, B, C có ROA xếp hạng 1, 2, 3 và ROE xếp hạng 1, 3, 2, chênh hạng là 0, -1, 1. Không có đồng hạng, công thức 1 - 6×(0²+(-1)²+1²)/(3×(3²-1)) = 0,5. Khi đồng hạng, dùng tương quan Pearson của hạng trung bình. Điểm 0 không chứng minh hai biến độc lập, và tương quan không chỉ ra nguyên nhân.
+
+**Tại sao EDA có trước mô hình?** Nếu chưa đọc đuôi, ta có thể tưởng giá trị biên ròng âm hàng nghìn lần chắc chắn lỗi. Nếu chưa đọc tương quan, ta có thể tưởng 10 cột là 10 thông tin hoàn toàn khác nhau. EDA không tạo nhãn cụm; nó giúp biết mình sắp đưa gì vào máy và kết quả phải được diễn giải thận trọng ở đâu.
+
 ### PCA giúp vẽ một hình có hai trục
 
 Mỗi doanh nghiệp có 10 tọa độ nên khó vẽ lên giấy. PCA tìm trục mới thứ nhất để khi chiếu các điểm lên trục đó, độ phân tán lớn nhất. Trục thứ hai vuông góc với trục thứ nhất và giữ nhiều biến thiên còn lại nhất có thể. Mỗi trục là một tổng có trọng số của các cột đã xử lý.
@@ -285,6 +322,18 @@ Mỗi doanh nghiệp có 10 tọa độ nên khó vẽ lên giấy. PCA tìm tr�
 **Thử hình dung bằng hai cột.** Ba điểm (1, 1), (2, 2), (3, 3) nằm thẳng trên đường chéo. Nếu chỉ biết vị trí dọc theo đường chéo, ta vẫn phân biệt được cả ba. Nếu các điểm lệch ra hai bên đường, nhìn riêng đường chéo sẽ mất phần chênh lệch ấy.
 
 Trong [kết quả PCA](results/pca_train.csv), PC1 giữ 28,78% phương sai và PC2 giữ 18,09%, tổng khoảng **46,87%**. [Hình các cụm](results/figures/07_clusters.png) phẳng nên thiếu khoảng 53,13% phương sai. Hai chấm gần nhau trên hình vẫn có thể xa nhau ở các chiều khác. Mô hình học bằng **cả 10 tỷ số**. Không đọc 46,87% thành độ chính xác.
+
+### PCA từ trực giác đến phép tính: vì sao cần xoay trục?
+
+PCA viết tắt của Principal Component Analysis (phân tích thành phần chính). Hãy tưởng tượng chụp ảnh một đoàn người đứng thành hàng chéo: chụp theo hướng tốt thì phân biệt được nhiều người, chụp từ hướng xấu thì họ chồng lên nhau. PCA tìm hướng giữ độ trải của các điểm nhiều nhất, không dùng nhãn ngành hay nhãn cụm để tìm hướng.
+
+Ví dụ giả định bốn điểm sau khi đưa về tâm: (-2,-2), (-1,-1), (1,1), (2,2). Nếu chọn trục ngang, tọa độ là -2,-1,1,2. Nếu chọn trục dọc theo đường chéo, vector đơn vị là (1/√2,1/√2). Tọa độ chiếu bằng tích vô hướng: lấy x nhân 1/√2 cộng y nhân 1/√2. Điểm (2,2) có tọa độ 4/√2 ≈ 2,828. Trục vuông góc (1/√2,-1/√2) cho tọa độ 0 với cả bốn điểm. Toàn bộ biến thiên nằm dọc đường chéo, nên chỉ giữ PC1 trong ví dụ vẫn phân biệt được bốn điểm.
+
+Về toán học, PCA tìm các hướng trực giao có phương sai lớn dần theo thứ tự giảm. Ma trận hiệp phương sai ghi cách các chiều biến thiên cùng nhau; vector riêng cho hướng, giá trị riêng cho mức biến thiên theo hướng. Có thể tính tương đương qua SVD như code bài này. PC là tổ hợp tuyến tính, không phải một chỉ số tài chính mới có đơn vị USD. Khi đọc bảng loading, mỗi hệ số cho biết đóng góp theo hướng của cột đã xử lý; dấu của cả trục có thể đảo mà ý nghĩa hình học không đổi.
+
+Tỷ lệ phương sai giải thích của PC1 = phương sai dọc PC1 / tổng phương sai các chiều. Hai PC trong bài giữ khoảng 46,87% tổng phương sai train, không phải “đúng 46,87% công ty”. PCA chỉ dùng để vẽ, không nén 10 cột thành 2 cột để phân cụm. Xem `pca_train` trong [pipeline.py](src/analysis/pipeline.py).
+
+**Tự kiểm tra:** Hai doanh nghiệp chồng nhau trên biểu đồ PC1/PC2 có nhất thiết cùng cụm không? Không; chúng có thể khác nhau theo các chiều bị bỏ khỏi hình.
 
 ### K-means tính bằng tay
 
@@ -295,6 +344,28 @@ Giả sử chỉ có một đặc trưng với bốn giá trị **1, 2, 8, 9**. 
 3. Gán lại. Không số nào chuyển nhóm nên ví dụ dừng ở đây. Tổng bình phương khoảng cách tới tâm là 4 × 0,5² = 1.
 
 Với nhiều cột, khoảng cách Euclid giữa (1, 2) và (4, 6) là √[(4 − 1)² + (6 − 2)²] = 5. K-means cố gắng làm nhỏ tổng bình phương khoảng cách tới tâm của từng điểm. Bình phương khiến điểm xa có sức kéo lớn. Mỗi điểm nhận một nhãn. Trong bài, `k-means++` giúp chọn các tâm khởi đầu trải ra, `n_init = 30` thử 30 lần khởi tạo và `max_iter = 500` giới hạn số vòng mỗi lần.
+
+### K-means sâu hơn: vì sao lại lấy khoảng cách, bình phương và trung bình?
+
+K là số cụm muốn tìm, means là các giá trị trung bình dùng làm tâm. Tâm không nhất thiết là một doanh nghiệp có thật. Máy lưu mỗi tâm dưới dạng 10 số cùng thứ tự với vector đầu vào.
+
+Ví dụ giả định có sáu điểm một chiều: 1, 2, 3, 8, 9, 10. Chọn k=2, tâm khởi đầu 1 và 3 (cố tình chưa tốt).
+
+| Vòng | Tâm trước gán | Nhóm sau gán (điểm 2 hòa chọn nhóm đầu) | Tâm tính lại |
+|---|---|---|---|
+| 1 | 1 và 3 | {1,2}; {3,8,9,10} | 1,5 và 7,5 |
+| 2 | 1,5 và 7,5 | {1,2,3}; {8,9,10} | 2 và 9 |
+| 3 | 2 và 9 | {1,2,3}; {8,9,10} | 2 và 9 |
+
+Ở vòng 2, điểm 3 cách 1,5 là 1,5, cách 7,5 là 4,5 nên chuyển nhóm. Máy lặp lại cho tới khi hội tụ (tâm thay đổi đủ nhỏ theo tiêu chí dừng) hoặc chạm giới hạn số vòng.
+
+Hàm mục tiêu (objective) là tổng bình phương khoảng cách từ mỗi điểm đến tâm được gán, còn gọi là inertia/SSE (sum of squared errors). Ký hiệu: J = tổng theo mọi điểm i của ||xᵢ - μ_c(i)||². xᵢ là vector điểm i, c(i) là nhóm của điểm đó, μ là vector tâm. Hai dấu || || biểu thị độ dài vector chênh lệch; bình phương để không triệt tiêu dấu và phạt chênh lệch lớn. Tại tâm cuối 2 và 9, tổng là 1+0+1+1+0+1 = 4.
+
+Tại sao chọn trung bình chứ không chọn điểm ở giữa theo thứ tự? Với cụm {1,2,3}, tâm 2 cho SSE=2; tâm 3 cho SSE=5. Với mất mát bình phương, trung bình là nghiệm tối thiểu hóa: nếu lấy đạo hàm của tổng (xᵢ-μ)² theo μ và cho bằng 0, ta được μ = tổng xᵢ / n. Nếu đổi mục tiêu sang tổng khoảng cách tuyệt đối một chiều, median mới là một nghiệm phù hợp. Vì vậy tên K-means gắn trực tiếp với cách tối ưu.
+
+K-means++ ưu tiên chọn tâm mới xa các tâm đã có: xác suất tỷ lệ với bình phương khoảng cách đến tâm gần nhất (triển khai thư viện có thêm các lượt thử ứng viên). Khởi tạo tốt giúp giảm rủi ro mắc nghiệm xấu nhưng không bảo đảm tối ưu toàn cục. `n_init=30` thử nhiều lần và giữ nghiệm inertia thấp; `max_iter=500` giới hạn mỗi lần. Khi dự đoán điểm mới, tính khoảng cách đến các tâm cố định và lấy tâm gần nhất, không cập nhật lại tâm.
+
+Điểm mạnh: cơ chế dễ giải thích, chạy hiệu quả. Giới hạn: cần k, nhạy với thang đo và ngoại lai, thường thuận lợi với cụm tương đối gọn theo khoảng cách Euclid. Hai cụm có kích thước/độ tản khác nhau hoặc hình dạng phức tạp có thể bị chia chưa hợp lý. Trong bài, số k được chọn trên dev chứ không phải tối thiểu inertia đơn thuần; nếu tăng k, SSE thường giảm, tới k bằng số điểm có thể bằng 0 nhưng không còn ý nghĩa gom nhóm.
 
 ### GMM cho phép một điểm phù hợp với nhiều nhóm
 
@@ -308,6 +379,42 @@ Ví dụ giả định, sau khi nhân tỷ trọng nhóm với mật độ tại
 GMM trong bài dùng `diag`, tức cho từng cột có độ phân tán riêng trong mỗi nhóm nhưng bỏ qua hiệp phương sai giữa các cột trong nhóm. Cách này giảm số tham số và hạn chế khả năng mô tả những cụm nghiêng theo nhiều chiều. `reg_covar = 1e-5` thêm một lượng nhỏ vào phương sai để tính toán ổn định hơn. Có 10 lần khởi tạo, mỗi lần tối đa 500 vòng.
 
 **Vì sao hai mô hình có thể gán khác nhau?** K-means so khoảng cách đến tâm. GMM còn xét nhóm rộng hay hẹp và tỷ trọng nhóm. [Apple](results/assignments.csv) có ROA dương 31,18% nhưng được K-means gán C2 và GMM gán C1. C1 có ROA trung vị thấp, song quy tắc gán dùng toàn bộ hồ sơ. Muốn giải thích chính xác điểm Apple dưới GMM cần kiểm tra xác suất của nó theo từng thành phần.
+
+### GMM sâu hơn: “xác suất thuộc nhóm” thực sự được tính từ đâu?
+
+GMM viết tắt của Gaussian Mixture Model (mô hình hỗn hợp các phân bố Gaussian). Gaussian là phân bố có hình chuông trong một chiều: giá trị gần tâm thường có mật độ cao hơn, giá trị xa tâm có mật độ thấp hơn. Hai tham số cơ bản là trung bình μ (tâm) và phương sai σ² (độ rộng). Mật độ tại x là:
+
+```math
+f(x)=\frac{1}{\sigma\sqrt{2\pi}}\exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)
+```
+
+Mẫu số ngoài căn giúp tổng diện tích dưới đường cong bằng 1; phần mũ giảm khi x xa tâm. Phương sai lớn làm chuông rộng hơn và đỉnh thấp hơn. Mật độ tại một điểm không phải xác suất tuyệt đối tại điểm đó; xác suất trên một khoảng là diện tích dưới đường cong.
+
+**Hỗn hợp** nghĩa là giả sử có nhiều chuông tạo ra dữ liệu; mỗi chuông có tỷ trọng πₖ, các tỷ trọng cộng thành 1. Tại một điểm x, mức phù hợp của nhóm k là πₖ nhân mật độ fₖ(x). Chia cho tổng mức phù hợp của mọi nhóm để nhận responsibility (xác suất hậu nghiệm thuộc thành phần theo mô hình):
+
+```math
+r_{ik}=\frac{\pi_k f_k(x_i)}{\sum_j \pi_j f_j(x_i)}
+```
+
+Tại sao nhân tỷ trọng? Một nhóm phổ biến hơn có xác suất tiên nghiệm lớn hơn; tại sao chia tổng? Để tất cả xác suất thuộc nhóm của một điểm cộng thành 1. K-means chỉ xét tâm gần; GMM còn xét độ rộng và tỷ trọng.
+
+**Tự làm một vòng EM (Expectation–Maximization).** Đây là ví dụ một chiều giả định, không phải tham số của đồ án. Có 3 điểm 1, 4, 7; hai nhóm có tâm ban đầu 1 và 7, cùng σ=2 và tỷ trọng 0,5. Ở điểm 1, mật độ nhóm 1 khoảng 0,1995, nhóm 2 khoảng 0,00222; nhân cùng tỷ trọng rồi chia tổng cho responsibility nhóm 1 khoảng 0,989, nhóm 2 khoảng 0,011. Điểm 4 cách hai tâm như nhau nên mỗi nhóm 0,5. Điểm 7 đối xứng với điểm 1.
+
+| Điểm | Trọng số thuộc nhóm 1 | Trọng số thuộc nhóm 2 |
+|---|---:|---:|
+| 1 | 0,989 | 0,011 |
+| 4 | 0,500 | 0,500 |
+| 7 | 0,011 | 0,989 |
+
+E-step tính bảng trên. M-step tính lại tham số bằng chính các trọng số đó. Với nhóm 1: tổng trọng số 1,5, tỷ trọng mới 1,5/3 = 0,5. Tâm mới = (1×0,989 + 4×0,5 + 7×0,011)/1,5 ≈ 2,044. Phương sai mới = tổng trọng số nhân bình phương khoảng cách đến tâm mới / 1,5 ≈ 2,556 (trước khi cộng lượng ổn định). Nhóm 2 có tâm mới khoảng 5,956, phương sai tương tự. Tiếp tục E-step bằng các tham số mới, rồi M-step, tới khi log-likelihood cải thiện đủ nhỏ hoặc chạm giới hạn vòng.
+
+**Likelihood** là mức mô hình giải thích dữ liệu quan sát theo mật độ hỗn hợp. Với các điểm, nhân mật độ hỗn hợp của từng điểm; do tích nhiều số nhỏ dễ gây vấn đề số học, dùng log rồi cộng. EM hướng tới làm tăng log-likelihood, không trực tiếp tối ưu Silhouette. Hội tụ không bảo đảm tìm nghiệm toàn cục.
+
+Trong 10 chiều, covariance (hiệp phương sai) biểu thị cách các chiều biến thiên cùng nhau; `diag` chỉ giữ phương sai riêng theo mỗi chiều trong mỗi thành phần. Mô hình vẫn dùng đủ 10 cột, nhưng không biểu diễn trực tiếp tương quan giữa các chiều bên trong từng thành phần. `reg_covar=1e-5` cộng lượng nhỏ vào phương sai để tránh suy biến khi điểm gần như trùng nhau. `n_init=10`, `max_iter=500`. Code kiểm tra `converged_` và dừng báo lỗi nếu GMM chưa hội tụ.
+
+Khi cần nhãn duy nhất, chọn thành phần có responsibility lớn nhất. Một doanh nghiệp có mức thuộc 0,51/0,49 nằm gần ranh giới theo mô hình hơn một doanh nghiệp 0,99/0,01; không diễn giải đó là xác suất phá sản, không phải độ tin cậy của báo cáo tài chính. Ví dụ EM trên để hiểu nguyên lý, không giả định biết xác suất thực của Apple; cần chạy `predict_proba` với cấu hình đã học mới biết.
+
+**So sánh để vấn đáp:** K-means phân chia cứng theo tâm gần; GMM mô hình hóa phân bố, có xác suất thuộc thành phần và linh hoạt hơn về độ tản, nhưng nhiều tham số, phụ thuộc giả định Gaussian và có thể nhạy với khởi tạo. Trong bài, cả hai dùng cùng 10 tỷ số, cùng cách xử lý chính; điểm test cho thấy K-means tách nhóm tốt hơn theo hai thước đo nội bộ đã chọn, không chứng minh K-means luôn tốt hơn GMM.
 
 ## 7. Chọn số cụm và đọc điểm đánh giá
 
@@ -344,6 +451,16 @@ Hai dòng `permuted` đảo ngẫu nhiên nhãn cụm giữa các công ty, gi�
 
 **Câu trả lời gọn.** “Trên cùng 548 công ty test, K-means có Silhouette cao hơn và DB thấp hơn GMM. Em dùng K-means để trình bày hai hồ sơ chính. Điểm này đo hình dạng cụm theo khoảng cách, không đánh giá hiệu quả đầu tư.”
 
+### Hiểu sâu hơn hai thước đo và mốc so sánh
+
+Với bốn điểm 1,2,8,9 chia {1,2} và {8,9}, điểm 2 có a=1 và b=6,5. Tử số b-a=5,5 đo khoảng cách đến nhóm khác lớn hơn nhóm mình bao nhiêu. Chia cho max(a,b) để chuẩn hóa về [-1,1]. Nếu a=b, điểm 0: ở gần hai nhóm ngang nhau. Nếu a=6,5 và b=1 thì điểm -0,846: theo khoảng cách, nó gần nhóm khác hơn. Silhouette không cần nhãn đúng; điểm trung bình cao vẫn có thể che các điểm gán không rõ. Với cụm một phần tử, quy ước điểm riêng bằng 0 trong thư viện; nếu cả tập chỉ có một cụm hoặc mỗi điểm một cụm thì không tính được điểm toàn tập theo điều kiện trong code.
+
+DB (Davies–Bouldin) xét từng cụm thay vì từng điểm. Sᵢ là khoảng cách trung bình tới tâm trong cụm i; Mᵢⱼ là khoảng cách giữa hai tâm. (Sᵢ+Sⱼ)/Mᵢⱼ lớn khi nhóm rộng và/hoặc tâm gần. Chọn nhóm khác khó phân biệt nhất (tỷ số lớn nhất) rồi lấy trung bình qua mọi cụm. Đó là vì sao muốn DB nhỏ. Hai điểm số không phải độ chính xác phần trăm và có thể không đồng ý về thứ tự mô hình.
+
+**Tại sao cần mốc xáo nhãn?** Nếu giữ 100 khách nhóm A, 20 khách nhóm B nhưng phát ngẫu nhiên 120 nhãn cho các khách, số lượng mỗi nhóm không đổi nhưng mất mối liên hệ với tọa độ. Trong bài, `permuted` làm tương tự trên test với seed cố định. Silhouette gần 0 sau xáo nhãn cho thấy cấu trúc của lần gán mô hình rõ hơn mốc này. Không được gọi một lần xáo là kiểm định ý nghĩa thống kê.
+
+**Tự kiểm tra:** nếu tăng k, DB giảm nhưng Silhouette giảm và cụm nhỏ nhất dưới 5%, có tự động chọn cấu hình mới không? Không. Quy tắc của bài kiểm tra cỡ cụm trước, sau đó ưu tiên Silhouette dev, DB và k. Đây không phải tối ưu theo test hay theo SIC. [Xem tune và evaluate](src/analysis/models.py).
+
 ## 8. Cụm tài chính có trùng ngành kinh doanh không?
 
 ### Đọc hồ sơ cụm trước khi gọi tên
@@ -369,6 +486,20 @@ So sánh từng số nhãn sẽ sai. Nếu đổi tên C1 thành C2 và ngược
 **Thử với bốn công ty.** Ngành chia {A, B} và {C, D}. Nếu cụm chia {C, D} và {A, B}, chỉ tên nhóm đổi. ARI và NMI cùng bằng 1. Nếu cụm chia {A, C} và {B, D}, mỗi cụm có một công ty mỗi ngành. Biết cụm không giúp đoán ngành tốt hơn, NMI bằng 0. Trong 6 cặp có thể ghép, không có cặp nào cùng ngành lại cùng cụm. ARI của trường hợp nhỏ này bằng −0,5.
 
 **Vậy tại sao Silhouette khá mà ARI gần 0?** Silhouette hỏi các điểm cùng cụm có gần nhau về 10 tỷ số không. ARI ở bảng test hỏi các cặp cùng cụm có trùng với các cặp cùng ngành hay không. Cụm có cấu trúc tài chính riêng vẫn có thể cắt ngang ngành. Trên test, ARI của cả hai gần 0 và NMI thấp. Dữ liệu cho thấy mức trùng toàn cục yếu. Không thể suy ra ngành hoàn toàn không liên quan đến tài chính.
+
+### ARI, NMI: tính một ví dụ từ đầu đến cuối
+
+Ví dụ bốn công ty, ngành chia {A,B} và {C,D}, mô hình chia {A,C} và {B,D}. Có 6 cặp không thứ tự: AB, AC, AD, BC, BD, CD. Cùng ngành có AB, CD; cùng cụm có AC, BD; hai cặp AD, BC đều khác trong cả hai cách chia.
+
+**Rand Index** đếm số cặp hai cách chia đồng ý (cùng/cùng hoặc khác/khác) chia tổng cặp. Ở ví dụ này 2/6. Tuy nhiên, hai cách chia ngẫu nhiên vẫn có thể đồng ý nhiều cặp, đặc biệt nếu có nhiều nhóm nhỏ. ARI điều chỉnh phần đồng thuận ngẫu nhiên.
+
+Cách tính ARI qua bảng chéo nᵢⱼ: C(n,2)=n(n-1)/2 là số cặp có thể lấy từ n phần tử. Tổng C(nᵢⱼ,2) đếm các cặp cùng hàng và cùng cột. Tổng C(tổng hàng,2) đếm cặp cùng ngành, tổng C(tổng cột,2) đếm cặp cùng cụm. Trong ví dụ, bảng chéo là bốn ô đều bằng 1, nên số cặp cùng cả hai bằng 0; hai tổng theo hàng/cột đều bằng 2; tổng cặp là 6. Kỳ vọng ngẫu nhiên = 2×2/6 = 2/3. ARI = (0-2/3)/((2+2)/2-2/3) = -0,5. Chỉ số 1 nghĩa phân hoạch giống nhau bất kể tên nhãn, gần 0 nghĩa gần mức kỳ vọng ngẫu nhiên theo định nghĩa này.
+
+**Entropy** đo mức không chắc chắn của một phân bố. Nếu trong túi có 5 thẻ đỏ và 5 thẻ xanh, chưa rút thẻ thì khó đoán màu hơn túi có 10 thẻ đỏ. Với hai màu cân bằng, H=-0,5 log₂(0,5)-0,5 log₂(0,5)=1 bit. Với tất cả đỏ, H=0. Với tỷ lệ 0,75/0,25, H≈0,811 bit. Log biến xác suất thành lượng thông tin: biến cố càng hiếm thì -log(p) càng lớn; nhân p để lấy mức thông tin trung bình.
+
+**Mutual Information (MI)** hỏi biết nhóm tài chính làm giảm bất định về ngành bao nhiêu: I(SIC;Cụm)=H(SIC)-H(SIC|Cụm). Ví dụ trên, mỗi ngành có hai công ty nên H(SIC)=1 bit. Trong mỗi cụm vẫn có đúng một công ty mỗi ngành, nên H(SIC|Cụm)=1 bit và MI=0. Nếu cụm trùng ngành, biết cụm sẽ biết ngành, entropy có điều kiện bằng 0 và MI=1 bit. NMI chuẩn hóa MI theo entropy hai cách chia; sklearn mặc định lấy trung bình cộng hai entropy làm mẫu số. NMI từ 0 đến 1, không phải tỷ lệ đoán đúng ngành, không hiệu chỉnh kỳ vọng ngẫu nhiên như ARI.
+
+**Phân biệt ba phép đo:** Silhouette dùng tọa độ 10 tỷ số và nhãn cụm; ARI/NMI dùng hai cách chia (SIC và nhãn cụm) mà không cần tọa độ; entropy theo ngành chỉ đọc tỷ trọng các cụm trong một hàng ngành. Một ngành chia đều không đủ để kết luận mọi ngành đều như vậy.
 
 ### Đọc bảng chéo để tìm ngành phân tán nhất
 
@@ -402,6 +533,14 @@ SIC 3571 của Apple thuộc nhóm hai chữ số 35. Mỗi hàng bảng chéo l
 
 **Độ ổn định khi đổi mẫu** lại là câu hỏi khác. Mỗi lần rút 80% train không hoàn lại, học lại các bước với cấu hình chính, rồi so nhãn trên cùng dev với nhãn từ cả train. Sau [20 lần](results/stability_dev.csv), ARI trung bình là 0,99335 với K-means và 0,92831 với GMM. K-means khá ổn định với thay đổi mẫu trong phép thử này nhưng rất nhạy với thay đổi thang đo. Hai kết quả có thể cùng đúng.
 
+### Độ nhạy khác độ ổn định như thế nào?
+
+Giả sử giữ nguyên 5 quán và k=2, lần một dùng ROA với thang gốc, lần hai chuẩn hóa bằng một quy tắc khác. Nếu các quán chuyển nhóm, đây là độ nhạy với lựa chọn xử lý. Ngược lại, nếu giữ nguyên quy tắc xử lý và k nhưng lấy bớt 20% quán train rồi học lại, việc nhóm thay đổi phản ánh độ ổn định với mẫu học.
+
+Trong code, sensitivity chạy 2 lựa chọn chặn × 2 thang đo × 2 thuật toán = 8 dòng. Stability rút 80% train không hoàn lại, 20 lần, dùng cùng dev để so với nhãn tham chiếu của toàn train. Mỗi lần học lại median, mốc chặn, scaler và mô hình từ mẫu rút, không dùng mốc của toàn train. ARI so hai phân hoạch cùng các đối tượng dev nên không bị sai chỉ vì nhãn 0/1 đảo tên. Seed mô hình cố định để tập trung đo thay đổi mẫu. ARI trung bình gần 1 trong phép thử này không chứng minh mô hình ổn định qua các năm.
+
+**Tự kiểm tra:** nếu đổi thang đo khiến Silhouette tăng từ 0,3951 lên 0,9664 nhưng nhóm nhỏ chỉ có 8 công ty, không kết luận chất lượng tăng gấp đôi. Khoảng cách đã thay đổi, và nhóm nhỏ không đạt ngưỡng nghiên cứu. Nếu chỉ còn một nhãn, ô điểm trống không phải điểm bằng 0.
+
 ## 10. Ngoại lai có phải lỗi dữ liệu không?
 
 **Ngoại lai** là hồ sơ khác phần đông theo những biến đang xét. Hãy thử với các điểm 1, 2, 3 và 100. Một nhát cắt ngẫu nhiên ở 50 đã tách riêng 100. Các điểm 1, 2, 3 thường cần thêm nhát cắt mới tách riêng từng điểm. **Isolation Forest** lặp việc chọn ngẫu nhiên một cột và một mốc cắt trên nhiều cây. Điểm thường bị cô lập sau ít bước đáng được xem xét sớm.
@@ -432,6 +571,16 @@ Nhánh này chỉ dùng 1.642 công ty train, điền trung vị nhưng giữ đ
 
 **Cách kết luận có căn cứ.** “Trong 10 ca ưu tiên rà soát, 40 trên 40 giá trị kiểm tra khớp sau quy đổi. Tỷ lệ ca xác nhận lỗi dữ liệu là 0/10. Dấu hiệu bất thường có thể giải thích từ hồ sơ. Mẫu này được chọn vì có điểm bất thường cao, nên không dùng 0/10 để ước lượng tỷ lệ lỗi của toàn bộ dữ liệu hoặc kết luận về gian lận.”
 
+### Isolation Forest: vì sao rừng cây tìm được điểm lạ?
+
+Hãy tưởng tượng bốn điểm 1,2,3,100 trên một đường. Cắt tại 50, điểm 100 đứng riêng chỉ sau một lần; điểm 1 ở nhóm {1,2,3} cần thêm các lần cắt. Với nhiều cột, chọn ngẫu nhiên một cột và vị trí cắt giữa giá trị nhỏ nhất và lớn nhất của các điểm trong nút. Lặp đệ quy để tạo cây. Điểm dễ bị cô lập thường có đường đi ngắn (ít lần cắt). Một cây có thể cắt không may, nên dùng nhiều cây và lấy thông tin trung bình.
+
+Bản chất điểm bất thường của Isolation Forest dựa trên độ dài đường đi kỳ vọng so với độ dài chuẩn theo kích thước mẫu. Dạng lý thuyết thường viết s(x,n)=2^(-E[h(x)]/c(n)). h(x) là chiều dài đường đi, c(n) là mốc chuẩn hóa theo cỡ mẫu; h ngắn thì s lớn. sklearn `score_samples` trả điểm theo quy ước ngược chiều điểm bất thường; code đổi dấu để cột `anomaly` càng lớn càng ưu tiên kiểm tra. Không đọc số điểm thành phần trăm xác suất báo cáo sai.
+
+Vì mục tiêu tìm số cực đoan thật nên nhánh này không winsorize, không sử dụng đầu vào PCA và không xóa công ty khỏi mẫu phân cụm. Mã điền trung vị trên train, học 400 cây, tối đa 256 mẫu/cây, contamination="auto"; xếp hạng rồi lấy 10 ca đầu để đọc báo cáo. Cột inspect chỉ là gợi ý tỷ số xa trung tâm thứ hạng, không phải lời giải thích của cây.
+
+**Ngoại lai thống kê khác lỗi dữ liệu:** một quán có doanh thu 1 triệu và lỗ 10 triệu có biên -1.000%, bất thường nhưng phép chia đúng. Cần xem chứng từ để biết tử số/mẫu số có đúng đơn vị, đúng kỳ và đúng phạm vi. Ngay cả khi số liệu khớp 10-K, chưa chứng minh toàn bộ báo cáo không có sai sót. [Code](src/analysis/prepare.py), [bảng đối chiếu](results/outlier_checks.csv).
+
 ## 11. Vì sao tách doanh nghiệp tài chính?
 
 Với cửa hàng, hàng tồn kho bán đi và tiền thu từ khách giúp trả nợ ngắn hạn. Với ngân hàng, nhận tiền gửi và cho vay là hoạt động chính. Muốn hiểu rủi ro thanh khoản phải xem cả kỳ hạn và khả năng đáp ứng dòng tiền rút ra. So trực tiếp tỷ số thanh toán hiện hành của hai loại hình dễ gây hiểu nhầm. Nhóm SIC 6000–6799 rộng hơn riêng ngân hàng.
@@ -439,6 +588,14 @@ Với cửa hàng, hàng tồn kho bán đi và tiền thu từ khách giúp tr�
 [Nhánh tài chính](results/fin_flow.csv) giữ 1.116 doanh nghiệp, sử dụng 5 tỷ số gồm ROA, ROE, nợ / tài sản, tiền / tài sản và CFO / tài sản. Ngưỡng 80% ở đây là đủ ít nhất 4 trong 5. Chia 669 train, 223 dev và 224 test.
 
 **Điểm phải nói thẳng khi bảo vệ.** [Không k nào từ 2 đến 7](results/fin_selection_dev.csv) đạt điều kiện 5% trên cả train và dev. Quy tắc dự phòng chọn phương án có tỷ trọng cụm nhỏ nhất cao nhất. K-means k = 2 được chọn, nhưng cụm nhỏ trên dev vẫn chỉ có 10/223 ≈ 4,48%. [Toàn bộ nhánh](results/fin_profiles.csv) chia thành 62 và 1.054 doanh nghiệp. [Silhouette test](results/fin_test.csv) khoảng 0,6459. Kết quả này chỉ mang tính khám phá vì cụm lệch mạnh và đặc trưng khác bài chính.
+
+### Tự giải thích nhánh tài chính bằng ví dụ
+
+Một quán giữ tiền, hàng tồn kho và máy pha; một ngân hàng có các khoản cho vay là tài sản, tiền gửi của khách là nghĩa vụ phải trả. Tỷ lệ nợ cao của ngân hàng không thể đọc giống hoàn toàn tỷ lệ nợ của quán cà phê. Một số chỉ tiêu như tồn kho hoặc tài sản/nợ ngắn hạn có cách công bố hoặc ý nghĩa khác.
+
+Vì thế nhánh SIC 6000–6799 chỉ dùng năm tỷ số chung. Lưu ý ngay cả năm tỷ số này cũng chưa bao quát hết thanh khoản, an toàn vốn hay rủi ro của tổ chức tài chính. Không dùng cụm nhánh tài chính để gắn nhãn an toàn/nguy hiểm.
+
+Với 5 cột, ngưỡng đủ 80% nghĩa là ít nhất 4 cột. Nếu k từ 2 đến 7 đều không đạt 5% cho cụm nhỏ trên train và dev, code chọn cấu hình có tỷ trọng nhỏ nhất tốt nhất trong số các lựa chọn, sau đó mới áp dụng thứ tự điểm. Đây là phương án dự phòng chứ không phải một ứng viên đạt điều kiện chính. Cụm nhỏ không tự động vô ích, nhưng phải trình bày rõ giới hạn và không so điểm với nhánh chính như cùng một không gian 10 chiều.
 
 ## 12. Khi cần mở đúng bằng chứng trong vài giây
 
@@ -453,6 +610,23 @@ Mở [notebook của đồ án](notebooks/DM26-09.ipynb). Dùng chức năng tì
 | Số nào là test, số nào mô tả cả mẫu? | Notebook mục 5–7 | Dòng `fitted` trong [test.csv](results/test.csv), rồi `n` trong [profiles.csv](results/profiles.csv) |
 | Xác minh ngoại lai ra sao? | Notebook mục 8, [bảng đối chiếu](results/outlier_checks.csv) | `filing_url`, `pages`, `usd_per_unit`, `n_correct`, `explanation` |
 | Vì sao có `chosen=True` dù `eligible=False`? | Notebook mục 9, [bảng chọn k tài chính](results/fin_selection_dev.csv) | Cả sáu phương án đều không đạt 5%, nên áp dụng quy tắc dự phòng. |
+
+### Đọc code theo dòng dữ liệu thay vì học thuộc tên hàm
+
+| Bước | Input | Hàm/tệp thật | Output |
+|---|---|---|---|
+| Dựng bảng | 16 bảng Parquet theo quý | [build.py](src/build.py), extract/build | companies.csv, facts.csv.gz |
+| Tạo đặc trưng | Bảng một hàng mỗi CIK | [prepare.py](src/analysis/prepare.py), ratios | 10 tỷ số (5 với tài chính) |
+| Chọn và chia | Tỷ số gốc, SIC, assets | select/split | sample có cột split |
+| Học phép biến đổi | train | Transform.fit/clean/apply | Mảng số đã điền, chặn, chuẩn hóa |
+| Thử cấu hình | train và dev | [models.py](src/analysis/models.py), fit/tune | model, prep, nhãn dev, điểm |
+| Chọn và kiểm tra | model đã chốt, test | evaluate | test.csv, gồm fitted và permuted |
+| Mô tả | Mọi công ty đã lọc, mô hình cố định | [pipeline.py](src/analysis/pipeline.py), describe_clusters | assignments, profiles, bảng SIC |
+| Kiểm tra ngoại lai | Tỷ số gốc của train | flag_outliers, [verify_sec.py](src/verify_sec.py) | Danh sách ca ưu tiên và bảng kiểm tra |
+
+Học `fit` (học tham số), `transform` (biến đổi theo tham số) và `predict` (gán bằng mô hình đã học) là đủ để lần luồng xử lý. `NaN` biểu thị giá trị thiếu, không phải số 0; `DataFrame` là bảng có hàng/cột; boolean mask là dãy đúng/sai dùng lọc hàng. Pipeline là chuỗi các bước theo thứ tự, bước sau nhận kết quả từ bước trước.
+
+Tại sao profile cụm không lấy trung vị sau chuẩn hóa? Vì người đọc cần ý nghĩa tài chính ban đầu. Code lấy trung vị từ các tỷ số quan sát được, không dùng giá trị điền thay để mô tả thực tế. Mô hình phân cụm dùng mảng đã xử lý; bảng profile dùng dữ liệu gốc nhưng nhãn từ mô hình. Nhãn C1/C2 được đánh lại theo ROA trung vị train thấp đến cao; không làm thay đổi thành viên của cụm.
 
 ## 13. Tập trả lời thành tiếng
 
@@ -471,6 +645,26 @@ Che cột bên phải. Với mỗi câu, thử nói trong 20 giây theo ba bư�
 | Nếu được làm tiếp, em sẽ kiểm tra gì? | Em sẽ thử thêm một năm, theo dõi cùng CIK và giữ nhất quán cách tính tỷ số. Như vậy mới có cơ sở xem doanh nghiệp có giữ kiểu hồ sơ qua thời gian không. |
 
 Nếu quên một con số, có thể nói “Em nhớ chiều hướng, xin phép mở bảng để đọc đúng trị số.” Sau đó chỉ rõ tên bảng và dòng. Khi được hỏi về phần việc cá nhân, trình bày đúng phần mình đã làm, cách tự kiểm tra và phần được công cụ AI hỗ trợ.
+
+### Câu hỏi đào sâu: tự trả lời trước khi mở gợi ý
+
+1. **ROA và ROE đều chứa lãi, sao không bỏ một cái?** Hai mẫu số hỏi hai góc khác nhau: tổng nguồn lực và phần vốn chủ. Chúng tương quan cao nên thông tin có thể lặp; đồ án chưa chứng minh chọn bộ 10 đặc trưng là tối ưu. Có thể kiểm tra độ nhạy khi bỏ từng biến trong nghiên cứu tiếp.
+2. **Tại sao không dùng số tiền tuyệt đối?** Muốn so cấu trúc thay vì chỉ quy mô. Tỷ số giúp so tương đối nhưng mất thông tin quy mô; lọc tài sản tối thiểu vẫn ảnh hưởng phạm vi.
+3. **78 hay 2.738 công ty là mẫu?** 78 có đủ cả 18 khoản mục gốc trong 5.478; 2.738 là mẫu phi tài chính đạt các bộ lọc, trong đó cần 8/10 tỷ số. Không trộn mẫu số.
+4. **Điền thiếu có tạo dữ liệu giả không?** Giá trị điền là ước lượng kỹ thuật cho đầu vào, không khẳng định giá trị thật. Báo cáo profile dùng số quan sát, và cần nói rõ hạn chế của imputation.
+5. **Tại sao PCA giữ 46,87% mà vẫn chạy mô hình?** PCA chỉ tạo hình minh họa, mô hình dùng đủ 10 chiều. Đây không phải độ chính xác.
+6. **K-means chọn tâm thế nào?** Gán về tâm gần theo Euclid, cập nhật trung bình vì trung bình tối thiểu tổng bình phương độ lệch. Lặp đến hội tụ/giới hạn; thử nhiều khởi tạo.
+7. **GMM có phải K-means nhưng thêm xác suất không?** Không hoàn toàn. GMM tối ưu likelihood hỗn hợp các phân bố, xét tỷ trọng, tâm và phương sai. E-step tính responsibility, M-step cập nhật tham số.
+8. **Silhouette 0,4357 là 43,57% dự đoán đúng?** Không, đây là trung bình điểm tách cụm theo khoảng cách. Không có nhãn cụm đúng để tính accuracy.
+9. **Tại sao ARI với SIC thấp nếu K-means tốt hơn GMM?** Hai phép đo khác mục tiêu. Silhouette đánh giá sự gần gũi theo tỷ số; ARI đối chiếu cặp công ty theo ngành. Mức trùng yếu trong mẫu không có nghĩa ngành không liên quan gì tới tài chính.
+10. **C1 có nên gọi là nhóm công ty xấu?** Không. C1 có ROA/CFO trung vị thấp trong kết quả K-means; tên mô tả phân bố, không phán xét từng doanh nghiệp hay dự báo tương lai.
+11. **Nếu train bị đổi 20% thì sao?** Kết quả stability cho thấy mức đồng thuận cao trên dev trong 20 lần thử cấu hình cố định. Đó không phải thử nghiệm theo thời gian hoặc trên thị trường khác.
+12. **40/40 khớp có chứng minh dữ liệu sạch tuyệt đối?** Không. Chỉ khớp các khoản mục đối chiếu trên 10 hồ sơ ưu tiên; không suy rộng ra mọi giá trị, không kiểm định gian lận.
+13. **Nếu giảng viên hỏi vì sao chọn StandardScaler trước khi thấy điểm?** Đây là cấu hình chính quy định trong code, phù hợp việc so khoảng cách giữa các cột đã chặn đuôi. RobustScaler được thử để đo độ nhạy. Không nói đã chứng minh đây là cách tốt nhất cho mọi bài toán.
+14. **Có thể dùng kết quả để dự báo công ty phá sản không?** Chưa. Đề tài phân cụm hồ sơ một kỳ, không có nhãn phá sản hay đánh giá dự báo theo thời gian. Có thể dùng để tìm nhóm so sánh và đặt giả thuyết.
+15. **Điểm yếu nhất cần tự nhận là gì?** Bản sao dữ liệu chưa đối chiếu toàn bộ với ZIP gốc; lọc mẫu, điền thiếu, tỷ số tương quan, thang đo và thời gian một kỳ ảnh hưởng kết quả. Đề xuất kiểm tra thêm nguồn, nhiều kỳ, bộ đặc trưng và cấu hình; chưa được nói các kiểm tra mới đã thực hiện nếu chưa chạy.
+
+**Bài tập không cần code:** tự viết một hồ sơ quán có tài sản 200, nợ 100, vốn chủ 100, doanh thu 160, lợi nhuận -8, CFO +10, tiền 40, PPE 60, tồn kho 20, tài sản ngắn hạn 80, nợ ngắn hạn 40 (đơn vị triệu). Tính đủ 10 tỷ số, giải thích vì sao lỗ nhưng CFO dương có thể xảy ra. Đáp án tự đối chiếu: ROA -4%, ROE -8%, margin -5%, current 2 lần, leverage 50%, turnover 0,8 lần, cash share 20%, PPE share 30%, CFO share 5%, inventory share 10%. Chưa đủ để gán cụm thật nếu chưa áp dụng đúng phép biến đổi đã học và mô hình.
 
 ## 14. Hai bài thực hành trước khi đi bảo vệ
 
