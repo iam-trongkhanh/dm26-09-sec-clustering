@@ -11,6 +11,8 @@ Hãy thử đoán trước khi đọc tiếp. Hai công ty cùng ngành có th�
 | Muốn giải thích kết quả | [8. Hai cụm và ngành](#8-cụm-tài-chính-có-trùng-ngành-kinh-doanh-không) → [9. Độ nhạy](#9-đổi-cách-xử-lý-thì-kết-quả-có-đổi-không) → [10. Ngoại lai](#10-ngoại-lai-có-phải-lỗi-dữ-liệu-không) → [11. Nhánh tài chính](#11-vì-sao-tách-doanh-nghiệp-tài-chính) |
 | Sắp bảo vệ | [12. Tìm bằng chứng](#12-khi-cần-mở-đúng-bằng-chứng-trong-vài-giây) → [13. Tập trả lời](#13-tập-trả-lời-thành-tiếng) → [14. Chạy thử](#14-hai-bài-thực-hành-trước-khi-đi-bảo-vệ) → [Nói trong một phút](#tự-trình-bày-trong-một-phút) |
 
+**Nếu bạn chưa biết AI hoặc tài chính:** đọc [Bắt đầu từ số 0](#bắt-đầu-từ-số-0-chúng-ta-đang-làm-gì), rồi đi lần lượt từ chương 1. Khi đến chương 5, tự tính ví dụ quán trước rồi mở bảng Apple thực tế.
+
 **Quy ước** — Trong lời giải, 1.642 là một nghìn sáu trăm bốn mươi hai, 0,25 là một phần tư. Trong CSV và Python, số thập phân dùng dấu chấm. Giá trị `0.25` có thể đọc là 25% nếu là một tỷ lệ, hoặc 0,25 lần nếu là vòng quay. Các bảng ghi “ví dụ giả định” dùng số nhỏ để tính tay. Các kết quả của đồ án đều có đường dẫn đối chiếu.
 
 ## Bắt đầu từ số 0: chúng ta đang làm gì?
@@ -292,6 +294,48 @@ Mã thật trong `Transform.fit` học median, phân vị trên giá trị quan 
 
 **Tự kiểm tra:** Một cột có train trung bình 10, std 2. Test có 14. Không được tính trung bình mới từ test; z phải là 2. Nếu test z = -2, điều đó chỉ cho biết giá trị thấp hơn trung bình train hai đơn vị độ lệch chuẩn, không kết luận lỗ.
 
+### Ví dụ thật: Apple đi từ 10 tỷ số đến 10 số máy nhận
+
+Đây là số liệu của chính đồ án, không phải quán giả định. Từ [assignments.csv](results/assignments.csv), Apple (CIK 320193) thuộc dev. Tính lại các mốc từ đúng 1.642 dòng train bằng quy tắc trong [prepare.py](src/analysis/prepare.py): median, phân vị 1%/99%, điền, chặn, mean và std chia n. Vì bảng CSV lưu số đã làm tròn, kết quả dưới đây là xấp xỉ; các số làm tròn 4 chữ số thập phân để dễ đọc.
+
+| Tỷ số | Gốc | Sau điền/chặn | Mean train đã xử lý | Std train đã xử lý | z đưa vào mô hình |
+|---|---:|---:|---:|---:|---:|
+| roa | 0,3118 | 0,3118 | -0,1020 | 0,3212 | 1,2882 |
+| roe | 1,5191 | 1,5054 | -0,2538 | 1,0658 | 1,6505 |
+| margin | 0,2692 | 0,2692 | -5,1650 | 29,3861 | 0,1849 |
+| current | 0,8933 | 0,8933 | 2,9820 | 3,2229 | -0,6481 |
+| leverage | 0,7948 | 0,7948 | 0,5585 | 0,3245 | 0,7280 |
+| turnover | 1,1584 | 1,1584 | 0,7710 | 0,6046 | 0,6408 |
+| cash_share | 0,1000 | 0,1000 | 0,1569 | 0,1778 | -0,3198 |
+| ppe_share | 0,1387 | 0,1387 | 0,1572 | 0,1909 | -0,0968 |
+| cfo_share | 0,3103 | 0,3103 | -0,0069 | 0,2230 | 1,4225 |
+| inventory_share | 0,0159 | 0,0159 | 0,1123 | 0,0920 | -1,0474 |
+
+Apple đủ cả 10 tỷ số, nên không cần điền thiếu. ROE gốc khoảng 151,91%, lớn hơn phân vị 99% train khoảng 150,54%, nên bị chặn; chín cột còn lại giữ nguyên. Với ROA, lấy (0,311796 - (-0,102020)) / 0,321246 ≈ 1,2882. Giá trị 1,2882 không phải ROA 128,82%, mà là vị trí chuẩn hóa so với train. Với current, z âm dù tỷ số gốc dương: current của Apple thấp hơn trung bình train.
+
+Máy nhận vector xấp xỉ (1,2882; 1,6505; 0,1849; -0,6481; 0,7280; 0,6408; -0,3198; -0,0968; 1,4225; -1,0474). K-means đối chiếu vector đó với tâm; GMM đối chiếu mật độ và tỷ trọng của các thành phần. Nhãn lưu trong kết quả là K-means C2, GMM C1. Chưa thể kết luận chính xác chiều nào quyết định nhãn nếu chưa kiểm tra tâm, tham số và đóng góp từng chiều. Ví dụ cho thấy máy không chỉ nhìn ROA dương rồi gán nhóm có lãi.
+
+Để tự kiểm tra lại trong môi trường đồ án, đoạn mã sau chỉ đọc và in dữ liệu, không ghi đè kết quả:
+
+```python
+import pandas as pd
+from src.analysis.prepare import MAIN, read_companies, select, Transform
+
+sample, _ = select(read_companies())
+train = sample.loc[sample["split"] == "train", MAIN]
+apple = sample.loc[sample["cik"] == 320193, MAIN]
+prep = Transform(winsor=True, scale="Standard").fit(train)
+display(pd.DataFrame({
+    "raw": apple.iloc[0],
+    "clean": prep.clean(apple).iloc[0],
+    "mean_train": prep.scaler.mean_,
+    "std_train": prep.scaler.scale_,
+    "z": prep.apply(apple)[0],
+}))
+```
+
+`display` dùng trong notebook; nếu chạy script thông thường, thay bằng `print`. Không sử dụng Apple để học các mốc vì nó thuộc dev. Đoạn mã minh họa dựa trên API hiện tại; bảng trên được kiểm tra lại từ CSV bằng các phép tính tương đương, không phải nhật ký một lần chạy Python mới.
+
 ## 6. Nhìn dữ liệu trước rồi mới gom nhóm
 
 ### EDA là bước khám phá dữ liệu
@@ -406,7 +450,7 @@ Tại sao nhân tỷ trọng? Một nhóm phổ biến hơn có xác suất tiê
 | 4 | 0,500 | 0,500 |
 | 7 | 0,011 | 0,989 |
 
-E-step tính bảng trên. M-step tính lại tham số bằng chính các trọng số đó. Với nhóm 1: tổng trọng số 1,5, tỷ trọng mới 1,5/3 = 0,5. Tâm mới = (1×0,989 + 4×0,5 + 7×0,011)/1,5 ≈ 2,044. Phương sai mới = tổng trọng số nhân bình phương khoảng cách đến tâm mới / 1,5 ≈ 2,556 (trước khi cộng lượng ổn định). Nhóm 2 có tâm mới khoảng 5,956, phương sai tương tự. Tiếp tục E-step bằng các tham số mới, rồi M-step, tới khi log-likelihood cải thiện đủ nhỏ hoặc chạm giới hạn vòng.
+E-step tính bảng trên. M-step tính lại tham số bằng chính các trọng số đó. Với nhóm 1: tổng trọng số 1,5, tỷ trọng mới 1,5/3 = 0,5. Tâm mới = (1×0,989 + 4×0,5 + 7×0,011)/1,5 ≈ 2,044. Phương sai mới = tổng trọng số nhân bình phương khoảng cách đến tâm mới / 1,5 ≈ 2,174 (trước khi cộng lượng ổn định). Nhóm 2 có tâm mới khoảng 5,956, phương sai tương tự. Tiếp tục E-step bằng các tham số mới, rồi M-step, tới khi log-likelihood cải thiện đủ nhỏ hoặc chạm giới hạn vòng.
 
 **Likelihood** là mức mô hình giải thích dữ liệu quan sát theo mật độ hỗn hợp. Với các điểm, nhân mật độ hỗn hợp của từng điểm; do tích nhiều số nhỏ dễ gây vấn đề số học, dùng log rồi cộng. EM hướng tới làm tăng log-likelihood, không trực tiếp tối ưu Silhouette. Hội tụ không bảo đảm tìm nghiệm toàn cục.
 
