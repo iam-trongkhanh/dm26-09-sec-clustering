@@ -165,7 +165,7 @@ Khám phá dữ liệu (EDA) là xem dữ liệu thật trước khi mô hình h
 
 Trung vị (median) là số giữa khi sắp xếp. Phương sai đo mức phân tán. Spearman đo việc thứ hạng hai cột tăng/giảm cùng nhau, không chứng minh nhân quả. Phân tích thành phần chính tìm các trục mới giữ nhiều độ biến thiên nhất để vẽ dữ liệu nhiều chiều.
 
-Mở [Sổ tay khám phá dữ liệu (EDA) có bảng và hình](notebooks/01_EDA.ipynb) hoặc [thống kê đủ 10 features](results/ratio_quality_train.csv).
+Mở [Sổ tay khám phá dữ liệu (EDA) có bảng và hình](notebooks/KHAM_PHA_DU_LIEU_2.ipynb) hoặc [thống kê đủ 10 features](results/ratio_quality_train.csv).
 
 ## 4. Tiền xử lý: biến dữ liệu gốc thành số máy dùng
 
@@ -262,4 +262,4 @@ Câu trả lời ngắn: dùng 10 tỷ số từ báo cáo năm để tìm nhóm
 | Phân tích thành phần chính có phải đầu vào mô hình? | Không, chỉ dùng để minh họa 2 chiều. |
 | Vì sao không chọn Silhouette 0,966? | Cụm nhỏ chỉ 8/548, không đạt 5%; thay thang đo cũng đổi khoảng cách. |
 
-Mở [đối chiếu đề cương](docs/DOI_CHIEU_DE_CUONG.md) để biết phần nào đã có minh chứng và phần nào còn cần xác nhận. Tài liệu kỹ thuật đầy đủ của phiên bản trước vẫn ở nhánh main, không bị xóa.
+Mở [đối chiếu đề cương](docs/DOI_CHIEU_DE_CUONG_4.md) để biết phần nào đã có minh chứng và phần nào còn cần xác nhận. Tài liệu kỹ thuật đầy đủ của phiên bản trước vẫn ở nhánh main, không bị xóa.

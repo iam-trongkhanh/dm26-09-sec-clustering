@@ -4,14 +4,16 @@
 
 **Dữ liệu thật:** 5.478 doanh nghiệp nộp báo cáo năm trong 01/10/2025–30/09/2026. Mẫu chính sau lọc: 2.738 doanh nghiệp phi tài chính, 10 đặc trưng tài chính. Kỳ tài chính không nhất thiết trùng ngày nộp.
 
-## Đọc theo thứ tự này
+## Đọc theo thứ tự này (số ở cuối tên file)
+
+**Bắt đầu bằng [ON_VAN_DAP_1.md](ON_VAN_DAP_1.md)**. Đọc xong 1 mới mở 2, rồi 3. File 4 kiểm tra yêu cầu của cô; tài liệu kỹ thuật và các sản phẩm nộp bài chỉ dùng để tham khảo.
 
 | Bước | Tài liệu |
 |---|---|
-| 1. Hiểu bài toán, dữ liệu, từng cột và công thức | [Bắt đầu học — ON_VAN_DAP.md](ON_VAN_DAP.md) |
-| 2. Khám phá dữ liệu (EDA), tiền xử lý | [Notebook 01 — EDA](notebooks/01_EDA.ipynb) |
-| 3. Phân cụm, đánh giá, ngoại lai và kết luận | [Notebook 02 — Thực nghiệm](notebooks/02_THUC_NGHIEM.ipynb) |
-| 4. Kiểm tra yêu cầu cô giao | [Đối chiếu đề cương M1–M7, Q1–Q4](docs/DOI_CHIEU_DE_CUONG.md) |
+| 1. Hiểu bài toán, dữ liệu, từng cột và công thức | [Bắt đầu học — ON_VAN_DAP_1.md](ON_VAN_DAP_1.md) |
+| 2. Khám phá dữ liệu (EDA), tiền xử lý | [KHAM_PHA_DU_LIEU_2.ipynb](notebooks/KHAM_PHA_DU_LIEU_2.ipynb) |
+| 3. Phân cụm, đánh giá, ngoại lai và kết luận | [THUC_NGHIEM_3.ipynb](notebooks/THUC_NGHIEM_3.ipynb) |
+| 4. Kiểm tra yêu cầu cô giao | [DOI_CHIEU_DE_CUONG_4.md](docs/DOI_CHIEU_DE_CUONG_4.md) |
 | 5. Xem nguồn và cách dựng dữ liệu | [Tài liệu kỹ thuật](docs/data.md) |
 
 ## Sản phẩm đồ án
@@ -36,7 +38,7 @@ python -m src.analysis.pipeline --dev-only
 python -m unittest discover -s tests -v
 ```
 
-Mở notebook 01 để đọc EDA. Chỉ khi đã khóa cấu hình trên tập chọn cấu hình (dev), mới chạy toàn bộ quy trình:
+Mở KHAM_PHA_DU_LIEU_2.ipynb để khám phá dữ liệu. Chỉ khi đã khóa cấu hình trên tập chọn cấu hình (dev), mới chạy toàn bộ quy trình:
 
 ```bash
 python -m src.analysis.pipeline
